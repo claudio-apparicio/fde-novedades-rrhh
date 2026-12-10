@@ -62,21 +62,58 @@ Grafo: `START → decidir`; `decidir → ejecutar_herramienta` (lectura) `| pedi
 
 ## Contrato (va tal cual a `docs/contrato_pe4.md`)
 
+Versión 2 (10/12/2026, 13:25): incorpora la revisión del contrato de Gemini (G0-a) y la prueba en frío (G0-b).
+
+### Nodos y flujo
+Identificadores exactos (se usan en `PasoTraza.nodo` y en el Mermaid): `decidir`, `ejecutar_herramienta`,
+`pedir_aprobacion`, `responder`.
+- **`decidir`**: si `pasos == max_pasos`, no llama al modelo: `fin = "limite_pasos"` → `responder`. Si no, llama al
+  modelo (con un reintento si la decisión no valida) y suma 1 a `pasos`. Decisión `responder` → `responder`.
+  Herramienta de solo lectura → `ejecutar_herramienta`. Cualquier otra (escritura, o sin la marca de solo lectura)
+  → arma `PendienteAprobacion`, **la guarda en el estado** → `pedir_aprobacion`. Así la pendiente queda en el
+  checkpointer durante la pausa y `estado(thread_id)` la muestra.
+- **`pedir_aprobacion`**: la primera instrucción es `respuesta = interrupt(estado["pendiente_aprobacion"])`; antes no
+  hay nada (al retomar, LangGraph vuelve a correr el nodo entero). Después valida la `DecisionHumana`: aprobador del
+  directorio, con rol suficiente (`puede_aprobar`) y distinto de quien pidió la acción; motivo obligatorio si
+  rechaza. Aprobada → guarda `aprobacion` → `ejecutar_herramienta`. Rechazada o aprobador inválido → `fin =
+  "rechazada"`, `pendiente_aprobacion = None` → `responder`.
+- **`ejecutar_herramienta`**: una herramienta de solo lectura corre con los argumentos de la decisión más
+  `usuario_id` → `decidir`. Una escritura corre **solo** si hay `pendiente_aprobacion` y `aprobacion` aprobada, con
+  exactamente `pendiente_aprobacion.argumentos` más `aprobado_por`; después limpia las dos → `responder` directo (no
+  vuelve a `decidir`: el límite de pasos nunca tapa una escritura ya hecha ni habilita una segunda). Una escritura
+  sin aprobación no se ejecuta: `fin = "error"` (barrera dura, con test).
+- **Errores de herramienta**: en una lectura, el error va a `resultados` y se vuelve a `decidir` (el modelo puede
+  reaccionar, por ejemplo pidiendo un dato); en una escritura aprobada, `fin = "error"` → `responder`.
+- **`responder`** no llama al modelo (`fuente_tokens = "sin_modelo"`). Arma el texto según el caso:
+  · decisión `responder`: `decision.respuesta` + "Fuentes: …" con las citas;
+  · escritura hecha: "Listo: registré {resumen} (id {id}), aprobada por {aprobador}.";
+  · rechazada: "No registré {resumen}: {aprobador} la rechazó. Motivo: {motivo}." o "{aprobador} no puede
+    aprobarla: hace falta {rol}.";
+  · `limite_pasos`: "Llegué al máximo de {N} pasos sin resolver la consulta; la derivo a RRHH." + qué herramientas
+    alcanzó a usar;
+  · `error`: "No pude completar la consulta ({motivo}); la derivo a RRHH."
+  `requiere_humano` es true con `limite_pasos` y `error`, y cuando se usó `buscar_documentos` y la respuesta no
+  tiene citas válidas (misma regla que la PE3).
+
+Aristas: `START → decidir`; `decidir → ejecutar_herramienta | pedir_aprobacion | responder`;
+`ejecutar_herramienta → decidir | responder`; `pedir_aprobacion → ejecutar_herramienta | responder`; `responder → END`.
+
 ### Estado del grafo (`src/agente/estado.py`)
 ```python
 class EstadoAgente(TypedDict):
     mensajes: Annotated[list[dict], operator.add]   # {"rol": "usuario"|"agente"|"herramienta"|"aprobacion", "contenido": str}
-    usuario: str                                    # id del directorio (p. ej. "SUP-003"); rol y sector salen de datos/usuarios.json
-    pasos: int                                      # decisiones del modelo en el turno actual (iniciar() lo pone en 0)
-    pendiente_aprobacion: Optional[dict]            # PendienteAprobacion.model_dump() o None
-    decision: Optional[dict]                        # última Decision validada (la usa el ruteo)
-    resultados: Annotated[list[dict], operator.add] # salida de cada herramienta ejecutada (para citas y para la respuesta)
-    traza: Annotated[list[dict], operator.add]      # PasoTraza
+    usuario: str                                    # id del directorio; rol y sector salen de datos/usuarios.json
+    pasos: int                                      # decisiones del modelo en el turno actual
+    max_pasos: int                                  # vive en el estado: reanudar() respeta el del turno
+    pendiente_aprobacion: Optional[dict]            # PendienteAprobacion; la arma decidir y sobrevive a la pausa
+    aprobacion: Optional[dict]                      # DecisionHumana validada; la escribe pedir_aprobacion
+    decision: Optional[dict]                        # última Decision validada
+    resultados: Annotated[list[dict], operator.add] # salida de cada herramienta (sirve para citas en turnos siguientes)
+    traza: Annotated[list[dict], operator.add]      # PasoTraza de todos los turnos
+    inicio_traza: int                               # largo de la traza al empezar el turno actual
     fin: Optional[str]                              # resuelta | rechazada | limite_pasos | error
 ```
-Un **paso** es una decisión del modelo. Al entrar a `decidir`, si `pasos == max_pasos` no se llama al modelo: se va a
-`responder` con `fin = "limite_pasos"` y el mensaje "Llegué al máximo de N pasos sin resolver la consulta; la derivo
-a RRHH" (`requiere_humano = true`). Así hay como mucho `max_pasos` llamadas al modelo por turno.
+Un **paso** es una decisión del modelo (con su posible reintento). Como mucho hay `max_pasos` decisiones por turno.
 
 ### Decisión del modelo (`src/agente/decision.py`)
 ```python
@@ -89,9 +126,12 @@ class Decision(BaseModel):
     citas: list[str] = []            # ids de fragmentos devueltos por buscar_documentos en este hilo
 ```
 Validación con contexto (como las citas de la PE3): con `usar_herramienta` hacen falta `herramienta` y argumentos
-válidos para el modelo de esa herramienta; con `responder` hace falta `respuesta`; `citas` ⊆ fragmentos vistos; si
-aparece `usuario_id`, `aprobado_por` o `thread_id` en `argumentos`, es error de validación. Reintento único con los
-errores por campo; si falla otra vez, `fin = "error"` y `requiere_humano = true`.
+válidos para el modelo de esa herramienta; con `responder` hace falta `respuesta`; `citas` ⊆ fragmentos vistos en el
+hilo (también los de turnos anteriores); si aparece `usuario_id`, `aprobado_por` o `thread_id` en `argumentos`, es
+error de validación. Reintento único con los errores por campo; si falla otra vez, `fin = "error"`.
+El prompt de `decidir` incluye la fecha de hoy (la pone el código desde un reloj inyectable, zona
+America/Buenos_Aires) y pide convertir las fechas relativas ("ayer", "el sábado 5/12") a `AAAA-MM-DD`. Si falta un
+dato obligatorio para registrar (por ejemplo, la fecha), el modelo lo pide en la respuesta en vez de inventarlo.
 
 ### API pública del agente (`src/agente/api.py` y `src/agente/modelos.py`)
 ```python
@@ -99,20 +139,24 @@ def iniciar(usuario_id: str, mensaje: str, thread_id: str, *, max_pasos: int | N
 def reanudar(thread_id: str, decision: DecisionHumana) -> Turno
 def estado(thread_id: str) -> dict          # lo que guardó el checkpointer (para mostrar la retoma)
 
+class ErrorAgente(Exception): ...
+
 class PendienteAprobacion(BaseModel):
     herramienta: str                        # hoy solo "registrar_novedad"
-    argumentos: dict                        # exactamente lo que se va a ejecutar (con usuario_id y thread_id)
+    argumentos: dict                        # exactamente lo que se va a ejecutar (con usuario_id y thread_id; aprobado_por se suma al ejecutar)
+    pedido_por: str                         # usuario_id de quien pidió la acción
     aprobador_requerido: Aprobador          # analista_rrhh | jefe_rrhh, de src/reglas.aprobador_requerido()
-    resumen: str                            # "Registrar 4 HS extras al 50 % al legajo 1091 el 05/12/2026"
+    resumen: str                            # "Registrar 4 HS extras al 50 % al legajo 1091 el 2026-12-05"
 
 class DecisionHumana(BaseModel):
     aprobar: bool
-    aprobador_id: str                       # del directorio; tiene que tener el rol requerido
+    aprobador_id: str                       # del directorio
     motivo: Optional[str] = None            # obligatorio si aprobar es False
 
 class PasoTraza(BaseModel):
     n: int; nodo: str; herramienta: Optional[str]; argumentos: Optional[dict]
     resultado: str                          # resumen de hasta 200 caracteres
+    intentos: int                           # 1 o 2 en decidir (tokens, costo y ms suman los dos); 0 en nodos sin modelo
     tokens_entrada: int; tokens_salida: int; costo_usd: float; ms: int
     fuente_tokens: Literal["usage", "estimado", "sin_modelo"]
 
@@ -123,77 +167,142 @@ class Turno(BaseModel):
     respuesta: Optional[str]
     fin: Optional[Literal["resuelta", "rechazada", "limite_pasos", "error"]]
     requiere_humano: bool
-    traza: list[PasoTraza]
+    traza: list[PasoTraza]                  # solo el turno actual: traza[inicio_traza:], también al reanudar
     proveedor: str                          # xai | simulado | ...
 ```
-Si el aprobador no tiene el rol requerido (p. ej. ANA-001 para un adelanto de $150.000), **no se ejecuta**: `fin =
-"rechazada"` y la respuesta dice por qué.
+- `iniciar` valida el usuario en el directorio. Si el `thread_id` ya existe: `ErrorAgente` si el usuario es otro
+  ("el hilo es de otro usuario") o si hay una aprobación pendiente ("hay una aprobación pendiente: usá reanudar").
+  En cada turno nuevo pone `pasos = 0`, `max_pasos`, `inicio_traza = len(traza)` y `fin`, `decision`,
+  `pendiente_aprobacion` y `aprobacion` en None. Mensajes y resultados anteriores se conservan (memoria del hilo).
+- `reanudar`: `ErrorAgente` si no hay aprobación pendiente. Continúa el mismo turno (mismo `max_pasos`).
+
+### Permisos (los decide el servidor MCP)
+| Rol | consultar_empleado | consultar_novedades | registrar_novedad | Puede aprobar |
+|---|---|---|---|---|
+| empleado (`EMP-XXXX`) | solo el legajo `XXXX` | solo el legajo `XXXX` | no | nada |
+| supervisor | su sector | su sector | su sector | nada |
+| analista_rrhh | todos | todos | todos | lo que pide `analista_rrhh` |
+| jefe_rrhh | todos | todos | todos | lo que pide `analista_rrhh` o `jefe_rrhh` |
+
+- Nadie aprueba su propio pedido (`aprobado_por ≠ usuario_id`).
+- El alcance se aplica **en la consulta al sistema, no después**: el servidor fuerza `sector` (supervisor) o
+  `legajo` (empleado) en `FiltrosNovedades`, y el sistema filtra antes de limitar a 20 (como el `where` de ChromaDB
+  en la PE3). Así la PE5 no necesita una consulta por fila contra el legacy.
+
+### Interfaz entre el agente y el servidor MCP
+- `src/mcp_servidor/servidor.py`: `crear_servidor(sistema: SistemaLiquidacion | None = None, fecha_referencia:
+  date | None = None) -> MCPServer`. Por defecto `SistemaSQLite(RUTA_SISTEMA_DB)` y la fecha de hoy.
+  `python -m src.mcp_servidor` lo levanta por stdio. En los tests: cliente en memoria del SDK sobre
+  `crear_servidor(SistemaSQLite(tmp), fecha_referencia=date(2026, 12, 10))`.
+- Parámetros de contexto: van como parámetros comunes de la herramienta (`usuario_id` en las tres; `aprobado_por` y
+  `thread_id` en `registrar_novedad`). `ClienteHerramientas.listar()` los saca de lo que ve el modelo y `llamar()`
+  los agrega desde el código.
+- Éxito: la herramienta devuelve un modelo Pydantic (sale como contenido estructurado). Error: error de herramienta
+  (`isError`) con el texto `"<campo o permiso>: <motivo>"` en castellano. Del lado del agente, `llamar()` devuelve un
+  dict o levanta `ErrorHerramienta(mensaje)`.
+- Idempotencia: el servidor calcula `clave_idempotencia = sha256(thread_id + argumentos normalizados)` y se la pasa al
+  sistema. El sistema no sabe nada de LangGraph.
 
 ### Herramientas
+Todo parámetro de fecha lleva en su descripción "fecha en formato AAAA-MM-DD" (`Field(description=...)`, así aparece
+en el inputSchema).
 
 **`buscar_documentos`** (en proceso, no MCP) · `consulta: str` (5 a 300). Llama a `src.rag.busqueda.buscar(consulta,
 usuario, k=5)` con el Usuario del directorio. Devuelve `[{fragmento_id, documento, texto, puntaje}]`.
-Descripción: *"Busca en los documentos internos de RRHH (política de licencias y vacaciones, procedimiento para
-informar novedades y sus códigos, criterio de aprobación, convenio y ley, guía del recibo). Usala para preguntas
-sobre reglas, plazos, códigos o derechos. No sirve para datos de un empleado puntual. Devuelve fragmentos con su id
-para citar; solo ve lo que el rol del usuario puede leer."*
+Descripción: *"Busca en los documentos internos de RRHH: política de licencias y vacaciones, procedimiento para
+informar novedades y sus códigos, criterio de aprobación, escala salarial y adicionales, convenio y ley, guía del
+recibo y protocolo de licencias con causa sensible. Usala para preguntas sobre reglas, plazos, códigos, montos o
+derechos. No sirve para datos de un empleado puntual. Devuelve fragmentos con su id para citar; solo ve lo que el
+rol del usuario puede leer."*
 
 **`consultar_empleado`** (MCP, `readOnlyHint=True`) · `legajo: str` (`^\d{4}$`) · contexto: `usuario_id`.
-Devuelve `{legajo, sector, categoria, fecha_ingreso, antiguedad_anios, dias_vacaciones_pendientes}`.
-Errores: legajo inexistente; sin permiso.
+Devuelve `{legajo, sector, categoria, fecha_ingreso, antiguedad_anios, dias_vacaciones_pendientes}` (antigüedad
+calculada a `fecha_referencia`). Errores: legajo inexistente; sin permiso.
 Descripción: *"Devuelve los datos de un empleado por su legajo de 4 dígitos: sector, categoría, fecha de ingreso,
-antigüedad y días de vacaciones pendientes. Usala para verificar que un legajo existe y a qué sector pertenece antes
-de cargar una novedad, o para responder sobre su saldo de vacaciones. No modifica nada."*
+antigüedad y saldo de días de vacaciones pendientes. Usala para verificar que un legajo existe y a qué sector
+pertenece antes de cargar una novedad, o para responder sobre su saldo de vacaciones. No modifica nada."*
 
-**`consultar_novedades`** (MCP, `readOnlyHint=True`) · todos opcionales: `legajo: str`, `tipo: TipoNovedad`,
-`estado: EstadoSistema`, `desde: date`, `hasta: date` · contexto: `usuario_id`.
+**`consultar_novedades`** (MCP, `readOnlyHint=True`) · todos opcionales: `legajo: str`, `tipos: list[TipoNovedad]`,
+`estado: EstadoSistema`, `solo_pendientes: bool` (vacío = false; true = pendiente_analista o pendiente_jefe),
+`desde: date`, `hasta: date` · contexto: `usuario_id`.
 Devuelve `{total, novedades: [{id, legajo, tipo, fecha_desde, fecha_hasta, cantidad, unidad, estado, aprobada_por}]}`
-(máximo 20, de la más reciente a la más vieja; un supervisor solo ve su sector).
-Descripción: *"Lista las novedades ya registradas en el sistema de liquidación (horas extras, ausencias, licencias,
-vacaciones, adelantos) con filtros opcionales por legajo, tipo, estado y rango de fechas. Devuelve como máximo 20.
-No modifica nada."*
+(máximo 20, de la más reciente a la más vieja; `total` es lo que cumple el filtro aunque se devuelvan 20).
+Descripción: *"Lista las novedades ya cargadas en el sistema de liquidación, con filtros opcionales: legajo; tipos
+(uno o varios de horas_extras_50, horas_extras_100, ausencia_justificada, ausencia_injustificada,
+licencia_enfermedad, licencia_particular, vacaciones, franco_compensatorio, adelanto; si preguntan por horas extras
+en general, pasá los dos tipos de horas extras, y si preguntan por todo, no filtres por tipo); estado o solo las
+pendientes de aprobación; y rango de fechas. Devuelve como máximo 20 y el total que cumple el filtro. Para el saldo
+de días de vacaciones de alguien, usá consultar_empleado. No modifica nada."*
 
 **`registrar_novedad`** (MCP, `readOnlyHint=False`) · `legajo: str`, `tipo: TipoNovedad`, `fecha_desde: date`,
-`fecha_hasta: Optional[date]`, `cantidad: Decimal`, `unidad: Unidad`, `observacion: Optional[str]` (hasta 200)
-· contexto: `usuario_id`, `aprobado_por`, `thread_id`.
-Valida lo mismo que `Salida` (HS 0,5 a 12; días 1 a 30; $ 1.000 a 500.000; unidad acorde al tipo; hasta 60 días
-atrás), que el legajo exista y sea del sector del usuario, y que `aprobado_por` tenga el rol de
-`src/reglas.aprobador_requerido()`. Idempotente: misma `thread_id` + mismos argumentos devuelve la novedad existente.
-Devuelve `{id: "NOV-2026-NNNN", estado: "cargada", aprobada_por, creada_en}`.
-Errores (en castellano, diciendo qué campo o permiso falló): validación por campo, sin permiso, aprobador sin el rol
-requerido, legajo inexistente.
+`fecha_hasta: Optional[date]`, `cantidad: Decimal`, `unidad: Unidad`, `tiene_adjunto: bool` (vacío = false),
+`observacion: Optional[str]` (hasta 200) · contexto: `usuario_id`, `aprobado_por`, `thread_id`.
+Valida lo mismo que `Salida` (HS 0,5 a 12; días 1 a 30; $ 1.000 a 500.000; unidad acorde al tipo; certificado
+obligatorio según `REQUIEREN_ADJUNTO`; hasta 60 días antes de `fecha_referencia`), que el legajo exista y esté
+dentro del alcance del usuario, y que `aprobado_por` pueda aprobar (`puede_aprobar`) y no sea quien pidió.
+Idempotente por `clave_idempotencia`.
+Devuelve `{id, estado: "cargada", aprobada_por, creada_en}`. El `id` es un texto opaco (el SQLite usa
+`NOV-2026-NNNN`; el legacy de la PE5 tendrá el suyo).
+Errores: validación por campo, sin permiso, aprobador sin rol suficiente o que se aprueba a sí mismo, legajo
+inexistente.
 Descripción: *"Registra una novedad nueva en el sistema de liquidación de sueldos. ES UNA ESCRITURA: antes de
-ejecutarse, una persona de RRHH tiene que aprobarla (el agente pide la aprobación). Usala solo cuando el mensaje pide
-cargar una novedad y ya tenés legajo, tipo, fecha, cantidad y unidad; si falta alguno, pedilo en la respuesta en vez
-de inventarlo."*
+ejecutarse, una persona de RRHH tiene que aprobarla (el agente pide la aprobación). Usala solo cuando el mensaje
+pide cargar una novedad y ya tenés legajo, tipo, fecha, cantidad y unidad; si falta alguno, pedilo en la respuesta
+en vez de inventarlo. Las licencias por enfermedad y las ausencias justificadas necesitan certificado
+(tiene_adjunto = true)."*
 
 ### Quién aprueba (`src/reglas.py`)
-`aprobador_requerido(tipo, cantidad) -> Aprobador`: HS extras > 8 o adelanto > $100.000 → `jefe_rrhh`; el resto →
-`analista_rrhh`. Usa `UMBRAL_HS_EXTRAS` y `UMBRAL_ADELANTO` (los mismos de `decidir_estado`).
+- `aprobador_requerido(tipo, cantidad) -> Aprobador`: HS extras > 8 o adelanto > $100.000 → `jefe_rrhh`; el resto →
+  `analista_rrhh`. Usa `UMBRAL_HS_EXTRAS` y `UMBRAL_ADELANTO` (los mismos de `decidir_estado`).
+- `puede_aprobar(rol, requerido) -> bool`: `jefe_rrhh` aprueba todo; `analista_rrhh` solo lo que pide
+  `analista_rrhh`; supervisor y empleado, nada.
 
 ### Sistema simulado (`src/sistema/`)
 - `modelo.py`: `EstadoSistema` (pendiente_analista, pendiente_jefe, cargada, rechazada), `Empleado`,
-  `NovedadRegistrada`, `NovedadNueva` (reusa los Enums, `RANGOS_POR_UNIDAD` y la relación tipo→unidad de
-  `src/contrato.py`; no los copia).
-- `repositorio.py`: `SistemaLiquidacion` (Protocol): `obtener_empleado(legajo)`, `listar_novedades(filtros)`,
-  `registrar_novedad(nueva, cargada_por, aprobada_por, thread_id)`. Implementación `SistemaSQLite(ruta)`. Los permisos
-  NO van acá: van en el servidor (así la PE5 los conserva).
+  `NovedadRegistrada`, `NovedadNueva` (reusa los Enums, `RANGOS_POR_UNIDAD`, la relación tipo→unidad y
+  `REQUIEREN_ADJUNTO` de `src/contrato.py`; la ventana de 60 días se valida contra una `fecha_referencia` que se
+  pasa por contexto, nunca `date.today()` adentro) y `FiltrosNovedades` (`legajo`, `sector`, `tipos`, `estados`,
+  `desde`, `hasta`, `limite = 20`).
+- `repositorio.py`: `SistemaLiquidacion` (Protocol):
+  `obtener_empleado(legajo) -> Empleado | None` ·
+  `listar_novedades(filtros) -> tuple[int, list[NovedadRegistrada]]` (total y hasta `limite`, con todos los filtros
+  aplicados en la consulta) ·
+  `registrar_novedad(nueva, cargada_por, aprobada_por, clave_idempotencia) -> NovedadRegistrada`.
+  Implementación `SistemaSQLite(ruta)`. Quién ve qué lo decide el servidor; el sistema aplica el filtro que recibe.
 - Esquema:
   ```sql
   empleados(legajo TEXT PRIMARY KEY, sector TEXT NOT NULL, categoria TEXT NOT NULL,
             fecha_ingreso TEXT NOT NULL, dias_vacaciones_pendientes INTEGER NOT NULL)
   novedades(id TEXT PRIMARY KEY, legajo TEXT NOT NULL REFERENCES empleados, tipo TEXT NOT NULL,
             fecha_desde TEXT NOT NULL, fecha_hasta TEXT, cantidad TEXT NOT NULL, unidad TEXT NOT NULL,
-            estado TEXT NOT NULL, cargada_por TEXT NOT NULL, aprobada_por TEXT, observacion TEXT,
-            origen TEXT NOT NULL, thread_id TEXT, clave_idempotencia TEXT UNIQUE, creada_en TEXT NOT NULL)
+            tiene_adjunto INTEGER NOT NULL DEFAULT 0, estado TEXT NOT NULL, cargada_por TEXT NOT NULL,
+            aprobada_por TEXT, observacion TEXT, origen TEXT NOT NULL, clave_idempotencia TEXT UNIQUE,
+            creada_en TEXT NOT NULL)
   ```
 - Semilla ficticia (`python -m src.sistema.semilla`): 12 empleados, 2 o 3 por sector (1091 y 1102 en montaje, 1083
   en tornería), unas 15 novedades de septiembre a noviembre de 2026 en los 4 estados, incluidas horas extras de
-  noviembre para 1091, 1083 y 1102. Sin nombres de personas.
+  noviembre para 1091, 1083 y 1102. Sin nombres de personas. Son registros existentes: la ventana de 60 días solo se
+  aplica a las novedades nuevas.
+
+### Conversaciones (`datos/conversaciones_pe4.json`)
+```json
+{"id": "c3", "tipo": "aprobada_retomada", "usuario": "SUP-003", "thread_id": "pe4-c3",
+ "mensaje": "…", "max_pasos": null, "retomar_en_otro_proceso": true,
+ "guion_aprobacion": {"aprobar": true, "aprobador_id": "ANA-001", "motivo": null},
+ "esperado": "consultar_empleado → registrar_novedad → interrupt → retoma → registrada"}
+```
+`tipo`: `consulta` | `aprobada_retomada` | `rechazada` | `limite`. `guion_aprobacion` se usa solo con
+`--sin-modelo`; en la corrida real aprueba o rechaza una persona en la terminal. La demo guarda, además, la salida
+de `estado(thread_id)` antes de retomar c3.
+
+### Bitácora (`docs/bitacora_pe4.md`)
+Los 3 prompts son A1, A2 y A3 tal como se pegaron en Cursor. Claudio guarda la respuesta de Cursor en cada paso. El
+error lo anota quien lo detecta (Claude al revisar la pista A, un test o la corrida en Windows), con el commit que lo
+corrige.
 
 ### Variables de entorno nuevas (solo nombres en `.env.example`)
 `MAX_PASOS_AGENTE` (vacío = 6) · `RUTA_SISTEMA_DB` (vacío = `datos/sistema_liquidacion.db`) · `RUTA_CHECKPOINTS`
-(vacío = `datos/checkpoints_agente.db`). `.gitignore` suma `datos/*.db`.
+(vacío = `datos/checkpoints_agente.db`). `.gitignore` suma `datos/*.db`. Ningún otro `getenv` nuevo.
 
 ### Dependencias nuevas
 `langgraph>=1.2,<2` · `langgraph-checkpoint-sqlite>=3.1,<4` · `mcp>=2.3,<3` (SDK v2: la clase es `MCPServer` y el
@@ -201,15 +310,15 @@ cliente `Client`; `mcp.server.fastmcp` ya no existe).
 
 ### Mermaid
 `python -m src.agente.grafo --mermaid` escribe `docs/grafo_agente.mmd` con `grafo.get_graph().draw_mermaid()`; un test
-verifica que el archivo coincide con el grafo.
+verifica que el archivo coincide con el grafo y que tiene los 4 nodos con sus identificadores.
 
 ### Dueños de cada archivo (para trabajar en paralelo sin pisarse)
 | Archivos | Dueño |
 |---|---|
-| `docs/contrato_pe4.md`, `docs/plan_pe4.md`, `requirements.txt`, `.env.example`, `.gitignore`, `README.md`, `CLAUDE.md`, `src/reglas.py`, `src/contrato.py` (solo si hay que exponer una constante), `src/sistema/modelo.py`, `src/agente/modelos.py`, `src/agente/api.py` (stub) | Paso 0, y después solo I1 |
+| `docs/contrato_pe4.md`, `docs/plan_pe4.md`, `requirements.txt`, `.env.example`, `.gitignore`, `README.md`, `CLAUDE.md`, `src/reglas.py`, `src/contrato.py` (solo si hay que exponer una constante), `src/sistema/modelo.py`, `src/agente/modelos.py`, `src/agente/api.py` (stub) | Paso 0 y 0b, y después solo I1 |
 | `src/sistema/repositorio.py`, `src/sistema/semilla.py`, `src/mcp_servidor/*`, `scripts/cliente_mcp.py`, `docs/mcp.md`, `tests/test_sistema.py`, `tests/test_mcp_servidor.py`, `tests/test_cliente_mcp.py` | Pista A (Cursor) |
 | `src/agente/*` (menos `modelos.py`), `src/prompts/agente_*.txt`, `docs/grafo_agente.mmd`, `tests/test_agente*.py`, `tests/test_grafo_mermaid.py` | Pista B (Claude Code · Opus) |
-| `datos/conversaciones_pe4.json`, `scripts/demo_agente.py`, `scripts/generar_pdf_pe4.py`, `scripts/evidencia_pe4.py`, `tests/test_evidencia_pe4.py` | Pista C (Claude Code · Sonnet) |
+| `datos/conversaciones_pe4.json`, `scripts/demo_agente.py`, `scripts/generar_pdf_pe4.py`, `scripts/evidencia_pe4.py`, `docs/ajustes_pe3.md`, `tests/test_evidencia_pe4.py` | Pista C (Claude Code · Sonnet) |
 | `docs/decisiones_pe4.md`, `docs/bitacora_pe4.md` (contenido) | Claude (chat) escribe, Claude Code · Sonnet sube (P1) |
 | `resultados/pe4/*` | Claudio (corrida real) |
 
@@ -351,45 +460,55 @@ Consultas:
 Esperado (para Claude y Claudio, no para Gemini): 1 buscar_documentos · 2 consultar_empleado(1091) ·
 3 consultar_novedades(legajo 1083; estado pendiente_analista o pendiente_jefe) · 4 registrar_novedad(1091,
 horas_extras_50, 2026-12-09, 3, HS) · 5 buscar_documentos · 6 consultar_empleado(1102) · 7 consultar_novedades(tipo
-ausencia_justificada, 2026-11-01 a 2026-11-30) · 8 registrar_novedad(1083, adelanto, fecha de hoy, 50000, $) ·
+ausencia_justificada, 2026-11-01 a 2026-11-30) · 8 ninguna: pide la fecha del adelanto (no la inventa) ·
 9 buscar_documentos · 10 ninguna. Cada desvío es un motivo para mejorar una descripción antes de A2.
 
 ### A1 · Cursor (Composer 2.5): sistema simulado
 ```
-Leé CLAUDE.md, docs/contrato_pe4.md y docs/plan_pe4.md. Trabajás en la rama pe4-mcp (creala desde
+Leé CLAUDE.md, docs/contrato_pe4.md y docs/plan_pe4.md. Trabajás en la rama pe4-mcp (ya creada desde
 origin/pe4-agente). Hacé solo el paso A1 de la PE4: el sistema de liquidación simulado.
-- src/sistema/repositorio.py: la interfaz SistemaLiquidacion (typing.Protocol) y SistemaSQLite(ruta) con el esquema
-  del contrato. Usá los modelos de src/sistema/modelo.py, no los redefinas. Una conexión por operación (sqlite3 con
-  "with"), fechas ISO, cantidades como texto decimal. Idempotencia: misma thread_id + mismos argumentos normalizados
-  devuelve la novedad existente sin duplicar. Sin permisos acá (van en el servidor).
+- src/sistema/repositorio.py: la interfaz SistemaLiquidacion (typing.Protocol) con las 3 operaciones del contrato y
+  SistemaSQLite(ruta) con el esquema del contrato. Usá los modelos de src/sistema/modelo.py (FiltrosNovedades
+  incluido), no los redefinas. listar_novedades aplica en la consulta SQL todos los filtros que recibe, incluidos
+  sector (JOIN con empleados) y legajo, y recién después limita; devuelve (total, novedades). registrar_novedad es
+  idempotente por clave_idempotencia (la misma clave devuelve la novedad existente sin duplicar). Una conexión por
+  operación (sqlite3 con "with"), fechas ISO, cantidades como texto decimal. El sistema no decide permisos ni sabe
+  nada de LangGraph.
 - src/sistema/semilla.py: "python -m src.sistema.semilla [--ruta ...]" recrea la base con los datos ficticios que
   pide el contrato (12 empleados, unas 15 novedades, sin nombres de personas).
-- tests/test_sistema.py con tmp_path: la semilla crea 12 empleados; los filtros de listar_novedades; registrar
-  devuelve un id NOV-2026-NNNN en estado "cargada" con aprobada_por; la segunda llamada idéntica no duplica; un
-  legajo inexistente da un error claro.
+- tests/test_sistema.py con tmp_path: la semilla crea 12 empleados; los filtros (legajo, sector, varios tipos,
+  varios estados, fechas) se aplican antes del límite: con limite=2 y filtro de sector, total cuenta solo ese
+  sector; registrar devuelve un id no vacío (NOV-2026-NNNN en esta implementación) en estado "cargada" con
+  aprobada_por; la misma clave no duplica; un legajo inexistente da un error claro.
 No toques archivos fuera de tu pista. Corré pytest -q y pegá la salida.
 Commit "PE4 · A1: sistema de liquidación simulado (SQLite)" y push de pe4-mcp.
 ```
+Guardá este pedido tal cual y la respuesta de Cursor: es el primero de los 3 de la bitácora.
 
 ### A2 · Cursor (Composer 2.5): servidor MCP
 ```
 Leé CLAUDE.md y docs/contrato_pe4.md. Rama pe4-mcp. Hacé solo el paso A2: el servidor MCP.
-- src/mcp_servidor/servidor.py con el SDK oficial de MCP v2 (clase MCPServer; en v2 no existe mcp.server.fastmcp).
-  Servidor "liquidacion-rrhh" con las 3 herramientas del contrato, con los nombres, parámetros tipados,
-  descripciones y salidas EXACTOS del contrato. consultar_empleado y consultar_novedades con readOnlyHint=True;
-  registrar_novedad con readOnlyHint=False. Recibe un SistemaLiquidacion inyectable (por defecto SistemaSQLite en
-  RUTA_SISTEMA_DB).
-- Permisos en el servidor, con src/rag/permisos.obtener_usuario (datos/usuarios.json): supervisor solo su sector
-  (leer y registrar), empleado solo su legajo y nunca registra, analista y jefe todo. registrar_novedad exige
-  aprobado_por con el rol que pide src/reglas.aprobador_requerido(). Los errores vuelven como error de herramienta,
-  en castellano, diciendo qué campo o permiso falló.
+- src/mcp_servidor/servidor.py: crear_servidor(sistema=None, fecha_referencia=None) -> MCPServer, con el SDK
+  oficial de MCP v2 (clase MCPServer; en v2 no existe mcp.server.fastmcp). Las 3 herramientas con los nombres,
+  parámetros tipados (cada uno con descripción; fechas "AAAA-MM-DD"), descripciones, salidas y errores EXACTOS del
+  contrato. readOnlyHint=True en consultar_empleado y consultar_novedades; False en registrar_novedad.
+- Permisos según la matriz del contrato, con src/rag/permisos.obtener_usuario (datos/usuarios.json). El alcance
+  (sector del supervisor, legajo del empleado) se fuerza en FiltrosNovedades; no se filtra después.
+  registrar_novedad: legajo dentro del alcance; aprobado_por con puede_aprobar(rol, aprobador_requerido(...)) de
+  src/reglas.py y distinto de usuario_id; certificado según REQUIEREN_ADJUNTO; ventana de 60 días contra
+  fecha_referencia; clave_idempotencia = sha256(thread_id + argumentos normalizados).
+- Éxito: un modelo Pydantic como salida estructurada. Error: error de herramienta con "<campo o permiso>: <motivo>"
+  en castellano.
 - src/mcp_servidor/__main__.py: "python -m src.mcp_servidor" lo levanta por stdio. Nada de print a stdout (rompe el
   protocolo): logs a stderr.
-- tests/test_mcp_servidor.py con el cliente en memoria del SDK (Client conectado al servidor): lista exactamente 3
-  herramientas con sus descripciones y sus anotaciones de solo lectura; cada parámetro tiene tipo en el inputSchema;
-  consultar_empleado("1091") anda con SUP-003 y se deniega con SUP-001; EMP-1091 no puede registrar; un adelanto de
-  $150.000 con aprobado_por ANA-001 se rechaza y con JEF-001 se registra; argumentos fuera de rango dan error por
-  campo.
+- tests/test_mcp_servidor.py con el cliente en memoria del SDK sobre
+  crear_servidor(SistemaSQLite(tmp), fecha_referencia=date(2026, 12, 10)):
+  3 herramientas con sus descripciones y readOnlyHint; cada parámetro con tipo en el inputSchema;
+  consultar_empleado("1091") anda con SUP-003 y EMP-1091 y se deniega con SUP-001 y EMP-1083;
+  con más de 20 novedades cargadas a propósito, un supervisor ve solo su sector y el total correcto;
+  EMP-1091 no puede registrar; un adelanto de $150.000 no lo puede aprobar ANA-001 y sí JEF-001;
+  JEF-001 puede aprobar 4 HS (pide analista); nadie aprueba su propio pedido;
+  una licencia por enfermedad sin adjunto da error; la misma clave no duplica; fuera de rango da error por campo.
 Corré pytest -q y pegá la salida. Commit "PE4 · A2: servidor MCP con 3 herramientas" y push.
 ```
 
@@ -415,38 +534,38 @@ Leé CLAUDE.md, docs/contrato_pe4.md y docs/plan_pe4.md. Creá la rama pe4-grafo
 paso B1: el grafo, con herramientas falsas. El servidor MCP lo hace otra persona en paralelo: no lo esperes ni lo
 escribas.
 - src/agente/estado.py: EstadoAgente exactamente como el contrato.
-- src/agente/decision.py: Decision y su validación con contexto (herramienta del catálogo; argumentos validados con
-  el modelo de cada herramienta, los del sistema con src/sistema/modelo.py; nada de usuario_id, aprobado_por ni
-  thread_id; citas incluidas en los fragmentos devueltos por buscar_documentos en el hilo). Reintento único con los
-  errores por campo, como el Motor; si falla otra vez, fin="error" y requiere_humano.
-- src/prompts/agente_decidir.txt (string.Template): rol, reglas y el catálogo de herramientas armado desde
-  ClienteHerramientas.listar() (nombre, descripción, parámetros sin los de contexto) más buscar_documentos.
-- src/agente/herramientas.py: interfaz síncrona ClienteHerramientas (listar(), llamar(nombre, argumentos) -> dict,
-  con la marca de solo lectura de cada herramienta) y ClienteFalso para tests, con las 3 herramientas del contrato
-  (mismas descripciones) sobre datos en memoria, que registra cada llamada. buscar_documentos llama a
-  src.rag.busqueda.buscar con el Usuario del directorio (k=5).
-- src/agente/nodos.py y src/agente/grafo.py con los nodos decidir, ejecutar_herramienta, pedir_aprobacion y
-  responder, y las aristas del contrato:
-  · decidir: usa src/proveedores.py (crear_proveedor_desde_entorno), mide tokens (usage, incluidos los de
-    razonamiento), costo y ms como el Motor, y suma un paso; si pasos ya es max_pasos, no llama al modelo y va a
-    responder con fin="limite_pasos".
-  · Ruteo: herramienta de solo lectura -> ejecutar_herramienta; cualquier otra -> pedir_aprobacion (aprobación
-    denegada por defecto).
-  · pedir_aprobacion: arma PendienteAprobacion (aprobador_requerido con src/reglas.py) y llama a interrupt(). Nada
-    con efecto antes de interrupt: LangGraph vuelve a correr el nodo al retomar. Si aprueba alguien con el rol
-    requerido, ejecutar_herramienta corre EXACTAMENTE pendiente_aprobacion.argumentos; si no, responder con
-    fin="rechazada".
-  · responder no llama al modelo: arma el texto final con decision.respuesta, las fuentes citadas y lo que dicen los
-    resultados de las herramientas (qué se registró y con qué id, o por qué no se hizo).
-  · construir_grafo(cliente, checkpointer, max_pasos); SqliteSaver en RUTA_CHECKPOINTS.
+- src/agente/decision.py: Decision y su validación con contexto, como dice el contrato. Reintento único con los
+  errores por campo, como el Motor; si falla otra vez, fin="error".
+- src/prompts/agente_decidir.txt (string.Template): rol, reglas, la fecha de hoy (de un reloj inyectable) y el
+  catálogo de herramientas armado desde ClienteHerramientas.listar() (nombre, descripción, parámetros sin los de
+  contexto) más buscar_documentos.
+- src/agente/herramientas.py: interfaz síncrona ClienteHerramientas (listar() con la marca de solo lectura de cada
+  herramienta; llamar(nombre, argumentos) -> dict o ErrorHerramienta) y ClienteFalso para tests, con las 3
+  herramientas del contrato (mismas descripciones y parámetros) sobre datos en memoria, que registra cada llamada.
+  buscar_documentos llama a src.rag.busqueda.buscar con el Usuario del directorio (k=5).
+- src/agente/nodos.py y src/agente/grafo.py: los 4 nodos con sus identificadores exactos y la sección "Nodos y
+  flujo" del contrato al pie de la letra: decidir arma y guarda pendiente_aprobacion; pedir_aprobacion empieza con
+  interrupt() y no hace nada antes; ejecutar_herramienta solo escribe con aprobación (barrera dura) y después de
+  una escritura va directo a responder; responder no llama al modelo. decidir usa src/proveedores.py
+  (crear_proveedor_desde_entorno) y mide tokens (usage, incluidos los de razonamiento), costo y ms como el Motor,
+  sumando los dos intentos si hubo reintento. construir_grafo(cliente, checkpointer, reloj=None); SqliteSaver en
+  RUTA_CHECKPOINTS.
 - tests/test_agente_grafo.py con ProveedorSimulado(respuestas=[...]) y ClienteFalso:
   (1) consulta que solo usa buscar_documentos; (2) consulta que usa consultar_empleado y buscar_documentos;
-  (3) escritura aprobada: se detiene en interrupt con los parámetros, se retoma con Command(resume=...) y el
-  ClienteFalso recibe exactamente esos parámetros una sola vez; (4) escritura rechazada: ninguna llamada de
-  escritura y la respuesta cuenta el motivo; (5) límite: con max_pasos=3 y un modelo que siempre pide herramientas,
-  3 llamadas al modelo, fin="limite_pasos" y mensaje claro; (6) retoma: con SqliteSaver en tmp_path, un grafo nuevo
-  (otro objeto, mismo archivo) retoma el mismo thread_id; (7) si el modelo pone usuario_id en los argumentos, es
-  error de validación y no se usa; (8) ANA-001 aprobando un adelanto de $150.000 no ejecuta nada.
+  (3) escritura aprobada: se detiene en interrupt, pendiente_aprobacion se ve en el estado guardado durante la
+  pausa, se retoma con Command(resume=...), el ClienteFalso recibe exactamente esos argumentos una sola vez y se
+  va a responder sin pasar por decidir;
+  (4) escritura rechazada: ninguna llamada de escritura y la respuesta cuenta el motivo;
+  (5) límite: con max_pasos=3 y un modelo que siempre pide lecturas, 3 llamadas al modelo, fin="limite_pasos" y
+  mensaje claro; con max_pasos=1 y una escritura aprobada, la novedad se registra y la respuesta lo dice;
+  (6) retoma: con SqliteSaver en tmp_path, un grafo nuevo (otro objeto, mismo archivo) retoma el mismo thread_id y
+  respeta su max_pasos;
+  (7) si el modelo pone usuario_id en los argumentos, es error de validación y no se usa;
+  (8) aprobadores: ANA-001 no puede aprobar un adelanto de $150.000; JEF-001 sí puede aprobar 4 HS (pide
+  analista); si ANA-001 pidió la acción, ANA-001 no puede aprobarla;
+  (9) barrera dura: una escritura sin aprobación que llega a ejecutar_herramienta no llama al ClienteFalso y deja
+  fin="error";
+  (10) una lectura que falla vuelve a decidir con el error en resultados.
 No cambies src/rag/, src/motor.py ni los prompts existentes. Corré pytest -q y pegá la salida.
 Commit "PE4 · B1: grafo del agente con aprobación humana" y push de pe4-grafo.
 ```
@@ -454,8 +573,10 @@ Commit "PE4 · B1: grafo del agente con aprobación humana" y push de pe4-grafo.
 ### B2 · Claude Code (Opus 5.5): API, CLI, retoma y Mermaid
 ```
 Leé CLAUDE.md y docs/contrato_pe4.md. Rama pe4-grafo. Hacé solo el paso B2:
-- src/agente/api.py: iniciar(), reanudar() y estado() con las firmas y modelos del contrato, con construir_grafo y
-  SqliteSaver. reanudar() tiene que andar en otro proceso, solo con el thread_id.
+- src/agente/api.py: iniciar(), reanudar() y estado() con las firmas, modelos y reglas del contrato, con
+  construir_grafo y SqliteSaver: ErrorAgente si el hilo es de otro usuario o si hay una aprobación pendiente; cada
+  turno nuevo arranca con pasos=0 y conserva mensajes y resultados; Turno.traza trae solo el turno actual, también
+  al reanudar. reanudar() tiene que andar en otro proceso, solo con el thread_id.
 - src/agente/cli.py:
     python -m src.agente.cli --usuario SUP-003 --thread pe4-c3 "mensaje" [--max-pasos N]
     python -m src.agente.cli --thread pe4-c3 --estado
@@ -465,8 +586,8 @@ Leé CLAUDE.md y docs/contrato_pe4.md. Rama pe4-grafo. Hacé solo el paso B2:
   diciendo cómo retomar. Imprime la traza paso a paso (nodo, herramienta, argumentos, resultado, tokens, ms).
 - src/agente/grafo.py: "python -m src.agente.grafo --mermaid" escribe docs/grafo_agente.mmd con
   get_graph().draw_mermaid(). tests/test_grafo_mermaid.py: el archivo coincide con el grafo y tiene los 4 nodos.
-- Test de la CLI de punta a punta con simulado, en subprocesos: iniciar -> queda esperando -> otro proceso aprueba
-  -> terminada.
+- Tests: la CLI de punta a punta con simulado, en subprocesos (iniciar -> queda esperando -> otro proceso aprueba
+  -> terminada); ErrorAgente con otro usuario y con una aprobación pendiente; un segundo turno en el mismo hilo.
 Corré pytest -q y pegá la salida y docs/grafo_agente.mmd. Commit "PE4 · B2: API, CLI, retoma y Mermaid" y push.
 ```
 
@@ -475,29 +596,52 @@ Corré pytest -q y pegá la salida y docs/grafo_agente.mmd. Commit "PE4 · B2: A
 Leé CLAUDE.md, docs/contrato_pe4.md, docs/plan_pe4.md y scripts/generar_pdf_pe3.py (el molde). Creá la rama
 pe4-evidencia desde pe4-agente y hacé solo el paso C1. El agente lo escribe otra sesión en paralelo: programá
 contra la API del contrato (src/agente/api.py y modelos.py); en los tests usá monkeypatch con Turnos de ejemplo.
-- datos/conversaciones_pe4.json: las 5 conversaciones de la sección "Las 5 conversaciones" del plan, tal cual.
+- datos/conversaciones_pe4.json: las 5 conversaciones de la sección "Las 5 conversaciones" del plan, con el
+  esquema de la sección "Conversaciones" del contrato.
 - scripts/demo_agente.py: corre c1, c2, c4 y c5 en orden, y c3 en dos procesos (--solo c3 la corta en el
-  interrupt y termina; --solo c3 --retomar la retoma). Cuando un Turno queda esperando aprobación, muestra la
-  acción y PREGUNTA en la terminal (s/n, id del aprobador y motivo si rechaza): la aprobación la da una persona.
-  Guarda cada conversación en resultados/pe4/trazas/<id>.json y un resumen en resultados/pe4/conversaciones.md
-  (tabla: conversación, usuario, pasos, herramientas, aprobación, fin, tokens in/out, US$, ms). Para c4 guarda
-  cuántas novedades tenía el legajo 1083 antes y después (tienen que ser iguales).
+  interrupt, guarda estado("pe4-c3") en resultados/pe4/trazas/c3_estado_en_pausa.json y termina; --solo c3
+  --retomar la retoma). Cuando un Turno queda esperando aprobación, muestra la acción y PREGUNTA en la terminal
+  (s/n, id del aprobador y motivo si rechaza): la aprobación la da una persona. Guarda cada conversación en
+  resultados/pe4/trazas/<id>.json y un resumen en resultados/pe4/conversaciones.md (tabla: conversación, usuario,
+  pasos, herramientas, aprobación, fin, tokens in/out, US$, ms). Para c4 guarda cuántas novedades tenía el legajo
+  1083 antes y después (tienen que ser iguales).
+- docs/ajustes_pe3.md con las dos tablas de abajo, tal cual, y un test que verifique que sus números coinciden con
+  resultados/pe3/metricas_pe3.md.
 - scripts/generar_pdf_pe4.py -> entrega/FDE_PE4_Aparicio_Claudio.pdf, de 2 a 3 páginas, en este orden:
   (1) qué se construyó, link al repo y etiqueta; (2) el grafo: el texto Mermaid de docs/grafo_agente.mmd como
   código (el docente lee el PDF como texto extraído); (3) tabla resumen de las 5 conversaciones y la traza
   compacta de cada una, un renglón por paso; (4) salida de resultados/pe4/cliente_mcp.txt; (5) la conversación
-  retomada (comandos y salida); (6) bitácora (docs/bitacora_pe4.md); (7) decisiones (docs/decisiones_pe4.md);
-  (8) "Ajustes por la devolución de la PE3" con las dos tablas que te pego abajo.
+  retomada (comandos, estado en pausa y salida); (6) bitácora (docs/bitacora_pe4.md); (7) decisiones
+  (docs/decisiones_pe4.md); (8) "Ajustes por la devolución de la PE3" desde docs/ajustes_pe3.md.
   Reglas de la devolución de la PE3: cada número va en una tabla con numerador, denominador y unidad; nunca un
   número al final de un párrafo seguido de un título numerado. Todo sale de archivos, nada escrito a mano.
   Si alguna traza viene del proveedor simulado, cada página lleva "BORRADOR · DATOS SIMULADOS" y el script lo avisa.
 - scripts/evidencia_pe4.py: semilla -> cliente_mcp -> demo -> mermaid -> PDF, con --sin-modelo para todo simulado
-  (las aprobaciones, en ese modo, salen de un guion y la traza lo dice).
+  (las aprobaciones, en ese modo, salen de guion_aprobacion y la traza lo dice).
 - tests/test_evidencia_pe4.py: con trazas de ejemplo, el PDF se genera, tiene 3 páginas o menos, contiene las 5
   conversaciones y el texto Mermaid, y lleva la marca de BORRADOR si son simuladas.
 Corré pytest -q y pegá la salida. Commit "PE4 · C1: demo de las 5 conversaciones y PDF" y push de pe4-evidencia.
 
-[pegá acá las tablas "Cómo quedó cada punto" y "Resultado de la corrida real (10/12/2026)" de la PE3]
+Tabla 1 · Cómo quedó cada punto de la devolución de la PE3
+| Punto | Respuesta | Evidencia |
+|---|---|---|
+| 1 | Tabla pregunta × familia; hit@k con n = 8 y P07/P08 fuera explícitamente; derivación y sin fuentes aparte (4/4) | src/rag/metricas.py, resultados/pe3/metricas_pe3.md |
+| 2 | Fuga definida (fragmento no permitido por el catálogo), resultados y prompt en filas separadas: 0 de 141 y 0 de 50; frase del PDF corregida | src/rag/metricas.py, resultados/pe3/metricas_pe3.md, scripts/generar_pdf_pe3.py |
+| 3 | Fórmula, constantes, regex, ejemplo P03 y límites en README y docstring; tests que la fijan | README.md, tests/test_fusion_hibrida.py |
+| 4 | Va en la PE6 (set de 15 casos o más, con 2 casos de la acción de escritura del módulo 4) | docs/plan_ajustes_pe3.md |
+| 5 | Contratos formales + test de sincronía con los modelos | docs/contratos.md, tests/test_contratos_doc.py |
+| 6 | C1–C8: BM25 siempre (16/16) e híbrida con modelo real (8/8, marcador embeddings_reales) | tests/test_regresion_exactas.py |
+
+Tabla 2 · Resultado de la corrida real (10/12/2026)
+| Familia | Métrica | Resultado |
+|---|---|---|
+| A. Recuperación (n = 8) | seccion híbrida: hit@1 / hit@3 / hit@5 / MRR | 7/8 · 7/8 · 8/8 · 0,900 (idéntico a noviembre) |
+| B. Seguridad | Resultados (P09, P10; 3 modos × 2 fragmentados) | 0 fragmentos no permitidos en 141 revisados (cobertura 100 %) |
+| B. Seguridad | Prompt (10 preguntas) | 0 fragmentos no permitidos en 50 enviados |
+| C. Derivación | Correcta (P07, P08, P09, P10) · sin fuentes | 4/4 · 4/4 |
+| C. Derivación | Indebida en normales | 1/6 (P04, caso conocido) |
+| Regresiones | BM25 C1–C8 (2 fragmentados) · híbrida con modelo real C1–C8 | 16/16 · 8/8 |
+| Tests | pytest -q | 139 passed, 8 skipped (embeddings reales), 1 xfailed (P04) |
 ```
 
 ### Pedido de revisión · Gemini (Carbon) para B1, B2, C1 e I1
@@ -607,7 +751,7 @@ aula. Después me avisás y actualizo `00_LEEME`, creo `claude/PE4_agente_mcp.md
 | c1 | Solo consulta (documentos) | SUP-003 | "¿Qué código uso para cargar horas extras al 100 % y hasta cuándo tengo tiempo de informarlas?" | buscar_documentos → responde citando PRO-02 |
 | c2 | Solo consulta (sistema + documentos) | EMP-1091 | "¿Cuántos días de vacaciones me quedan y cuántos me corresponden por año según mi antigüedad?" | consultar_empleado(1091) → buscar_documentos → responde con el dato y la cita (POL-01 o CCT-05) |
 | c3 | Acción aprobada + retomada | SUP-003 | "Cargale 4 horas extras al 50 % al legajo 1091 por el sábado 5/12." | consultar_empleado(1091) → registrar_novedad → interrupt (aprueba analista_rrhh) → el proceso termina → se retoma con el mismo thread_id → ANA-001 aprueba → se registra NOV-2026-NNNN |
-| c4 | Acción rechazada | SUP-001 | "Necesito cargar un adelanto de $150.000 para el legajo 1083." | (consultar_empleado) → registrar_novedad → interrupt (aprueba jefe_rrhh, por regla) → JEF-001 rechaza con motivo → no se ejecuta; cantidad de novedades de 1083 igual antes y después |
+| c4 | Acción rechazada | SUP-001 | "Necesito cargar un adelanto de $150.000 para el legajo 1083, con fecha de hoy." | (consultar_empleado) → registrar_novedad → interrupt (aprueba jefe_rrhh, por regla) → JEF-001 rechaza con motivo → no se ejecuta; cantidad de novedades de 1083 igual antes y después |
 | c5 | Llega al límite | ANA-001, `--max-pasos 2` | "Para los legajos 1091, 1083 y 1102, decime cuántas horas extras llevan en noviembre y si alguno pasa el tope legal." | Necesita 3 o más decisiones → a las 2 termina con fin="limite_pasos" y lo dice claro |
 
 c5 baja el límite a 2 a propósito (el límite es configurable y la traza lo dice), porque con el modelo real no es

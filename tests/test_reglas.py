@@ -4,7 +4,8 @@ from decimal import Decimal
 import pytest
 
 from src.contrato import Aprobador, TipoNovedad
-from src.reglas import aprobador_requerido
+from src.rag.permisos import Rol
+from src.reglas import aprobador_requerido, puede_aprobar
 
 
 @pytest.mark.parametrize("tipo,cantidad,esperado", [
@@ -18,3 +19,17 @@ from src.reglas import aprobador_requerido
 ])
 def test_aprobador_requerido(tipo, cantidad, esperado):
     assert aprobador_requerido(tipo, Decimal(cantidad)) == esperado
+
+
+@pytest.mark.parametrize("rol,requerido,puede", [
+    (Rol.JEFE, Aprobador.ANALISTA_RRHH, True),
+    (Rol.JEFE, Aprobador.JEFE_RRHH, True),
+    (Rol.ANALISTA, Aprobador.ANALISTA_RRHH, True),
+    (Rol.ANALISTA, Aprobador.JEFE_RRHH, False),
+    (Rol.SUPERVISOR, Aprobador.ANALISTA_RRHH, False),
+    (Rol.SUPERVISOR, Aprobador.JEFE_RRHH, False),
+    (Rol.EMPLEADO, Aprobador.ANALISTA_RRHH, False),
+    (Rol.EMPLEADO, Aprobador.JEFE_RRHH, False),
+])
+def test_puede_aprobar(rol, requerido, puede):
+    assert puede_aprobar(rol, requerido) is puede

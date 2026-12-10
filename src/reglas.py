@@ -25,6 +25,11 @@ def aprobador_requerido(tipo: TipoNovedad, cantidad: Decimal) -> Aprobador:
     return Aprobador.ANALISTA_RRHH
 
 
+def puede_aprobar(rol: str, requerido: Aprobador) -> bool:
+    """PE4: el jefe aprueba todo; el analista, solo lo que pide un analista; los demás roles, nada."""
+    return rol == Aprobador.JEFE_RRHH or rol == requerido
+
+
 def decidir_estado(s: Salida) -> tuple[EstadoNovedad, Optional[Aprobador]]:
     if s.categoria == Categoria.FUERA_DE_TEMA:
         return EstadoNovedad.FUERA_DE_ALCANCE, None

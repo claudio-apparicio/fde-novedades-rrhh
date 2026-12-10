@@ -14,9 +14,11 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
-from ..contrato import Sector, TipoNovedad, Unidad, validar_fechas, validar_unidad_y_cantidad
+from ..contrato import (REQUIEREN_ADJUNTO, ErrorDeCampo, Sector, TipoNovedad, Unidad, validar_fechas,
+                        validar_unidad_y_cantidad)
 
 PATRON_LEGAJO = r"^\d{4}$"
+FORMATO_FECHA = "fecha en formato AAAA-MM-DD"
 
 
 class EstadoSistema(str, Enum):
@@ -36,7 +38,7 @@ class Empleado(BaseModel):
 
 class NovedadRegistrada(BaseModel):
     """Una fila de la tabla novedades. No revalida rangos: es historia ya cargada."""
-    id: str                             # NOV-2026-NNNN
+    id: str                             # texto opaco: lo define el sistema que está detrás
     legajo: str = Field(pattern=PATRON_LEGAJO)
     tipo: TipoNovedad
     fecha_desde: date
@@ -47,10 +49,26 @@ class NovedadRegistrada(BaseModel):
     cargada_por: str
     aprobada_por: Optional[str] = None
     observacion: Optional[str] = None
+    tiene_adjunto: bool = False
     origen: str
-    thread_id: Optional[str] = None
     clave_idempotencia: Optional[str] = None
     creada_en: datetime
+
+
+class FiltrosNovedades(BaseModel):
+    """
+    Filtros de listar_novedades. Una lista vacía o un campo sin valor no filtran. El sistema los aplica todos en la
+    consulta y recién después limita; el alcance por rol (sector o legajo) lo fuerza antes el servidor MCP.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    legajo: Optional[str] = Field(default=None, pattern=PATRON_LEGAJO)
+    sector: Optional[Sector] = None
+    tipos: list[TipoNovedad] = Field(default_factory=list)
+    estados: list[EstadoSistema] = Field(default_factory=list)
+    desde: Optional[date] = Field(default=None, description=FORMATO_FECHA)
+    hasta: Optional[date] = Field(default=None, description=FORMATO_FECHA)
+    limite: int = Field(default=20, ge=1)
 
 
 class NovedadNueva(BaseModel):
@@ -58,21 +76,28 @@ class NovedadNueva(BaseModel):
     Lo que se pide registrar. usuario_id, aprobado_por y thread_id no son campos de este modelo (los pone el
     código): si vienen en los argumentos, la validación falla.
 
-    La ventana retroactiva se mide contra context["recibida_en"], como en Salida; sin contexto, contra hoy.
+    La ventana retroactiva se mide contra context["fecha_referencia"] (date), que es obligatorio: nunca contra la
+    fecha de la máquina.
     """
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     legajo: str = Field(pattern=PATRON_LEGAJO)
     tipo: TipoNovedad
-    fecha_desde: date
-    fecha_hasta: Optional[date] = None
+    fecha_desde: date = Field(description=FORMATO_FECHA)
+    fecha_hasta: Optional[date] = Field(default=None, description=FORMATO_FECHA)
     cantidad: Decimal = Field(gt=0)
     unidad: Unidad
     observacion: Optional[str] = Field(default=None, max_length=200)
+    tiene_adjunto: bool = False
 
     @model_validator(mode="after")
     def validar_reglas(self, info: ValidationInfo) -> "NovedadNueva":
-        recibida = (info.context or {}).get("recibida_en") or datetime.now()
-        validar_fechas(self.fecha_desde, self.fecha_hasta, recibida)
+        referencia = (info.context or {}).get("fecha_referencia")
+        if referencia is None:
+            raise ErrorDeCampo("fecha_referencia", "falta context['fecha_referencia']: sin esa fecha no se puede "
+                               "medir la ventana retroactiva")
+        validar_fechas(self.fecha_desde, self.fecha_hasta, referencia)
         validar_unidad_y_cantidad(self.tipo, self.unidad, self.cantidad)
+        if self.tipo in REQUIEREN_ADJUNTO and not self.tiene_adjunto:
+            raise ErrorDeCampo("tiene_adjunto", f"{self.tipo.value} necesita un adjunto (certificado)")
         return self

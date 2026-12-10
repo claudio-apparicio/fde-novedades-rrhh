@@ -139,12 +139,12 @@ CAMPOS_OBLIGATORIOS = {
 # Reglas de una novedad: las usan Salida y, desde la PE4, src/sistema/modelo.NovedadNueva
 # ---------------------------------------------------------------------------
 def validar_fechas(fecha_desde: Optional[date], fecha_hasta: Optional[date],
-                   recibida_en: Optional[datetime]) -> None:
-    """Fechas en orden y dentro de la ventana retroactiva (sin recibida_en, la ventana no se chequea)."""
+                   referencia: Optional[date]) -> None:
+    """Fechas en orden y dentro de la ventana retroactiva (sin fecha de referencia, la ventana no se chequea)."""
     if fecha_desde and fecha_hasta and fecha_hasta < fecha_desde:
         raise ErrorDeCampo("fecha_hasta", "fecha_hasta no puede ser anterior a fecha_desde")
-    if fecha_desde and recibida_en:
-        limite = recibida_en.date() - timedelta(days=DIAS_MAX_RETROACTIVO)
+    if fecha_desde and referencia:
+        limite = referencia - timedelta(days=DIAS_MAX_RETROACTIVO)
         if fecha_desde < limite:
             raise ErrorDeCampo("fecha_desde", f"fecha_desde {fecha_desde} supera los {DIAS_MAX_RETROACTIVO} "
                              "días retroactivos")
@@ -235,7 +235,8 @@ class Salida(BaseModel):
             return self
 
         # Fechas, unidad y cantidad
-        validar_fechas(self.fecha_desde, self.fecha_hasta, contexto.get("recibida_en"))
+        recibida = contexto.get("recibida_en")
+        validar_fechas(self.fecha_desde, self.fecha_hasta, recibida.date() if recibida else None)
         validar_unidad_y_cantidad(self.tipo, self.unidad, self.cantidad)
 
         # Los faltantes declarados tienen que coincidir con los campos vacíos

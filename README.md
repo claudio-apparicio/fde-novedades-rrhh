@@ -39,7 +39,7 @@ cp .env.example .env               # Windows: copy .env.example .env
 ### Sin clave
 
 ```bash
-pytest                                                    # 167 pruebas, sin clave ni descargas
+pytest                                                    # 184 pruebas, sin clave ni descargas
 PROVEEDOR_LLM=simulado python -m src.motor --mensaje "Juan hizo horas extra el sábado"
 EMBEDDINGS=simulado python -m src.rag.ingesta
 EMBEDDINGS=simulado PROVEEDOR_LLM=simulado python -m src.rag.responder --usuario EMP-1091 \
