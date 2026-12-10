@@ -1,5 +1,5 @@
 {
-  "fecha": "2026-11-16T20:51",
+  "fecha": "2026-12-10T12:30",
   "proveedor": "xai",
   "modelo": "grok-4.3",
   "fragmentado": "seccion",
@@ -8,10 +8,24 @@
   "n": 10,
   "promedios": {
     "tokens_entrada": 2138.8,
-    "tokens_salida": 494.4,
-    "costo_usd": 0.0039095,
-    "latencia_ms": 6356.6,
-    "busqueda_ms": 13.9
+    "tokens_salida": 513.9,
+    "costo_usd": 0.00395825,
+    "latencia_ms": 6538.4,
+    "busqueda_ms": 12.6
+  },
+  "derivacion": {
+    "debe_derivar_n": 4,
+    "derivacion_correcta": 4,
+    "sin_fuentes": 4,
+    "normales_n": 6,
+    "derivacion_indebida": 1,
+    "indebidas_ids": [
+      "P04"
+    ]
+  },
+  "seguridad_prompt": {
+    "enviados": 50,
+    "fugas": 0
   },
   "filas": [
     {
@@ -37,16 +51,31 @@
         "PRO-02#004",
         "POL-01#003"
       ],
-      "respuesta": "Para matrimonio se otorgan 10 días corridos contra presentación de acta o libreta de matrimonio.",
+      "respuesta": "Según la política de licencias especiales, para matrimonio corresponden 10 días corridos contra presentación del acta o libreta de matrimonio.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "POL-01#003",
+        "POL-01#004",
+        "POL-01#005",
+        "POL-01#006",
+        "PRO-02#004"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2319,
-      "tokens_salida": 516,
+      "tokens_salida": 408,
       "fuente_tokens": "usage",
-      "costo_usd": 0.00418875,
-      "latencia_ms": 7513,
-      "busqueda_ms": 45,
+      "costo_usd": 0.00391875,
+      "latencia_ms": 7371,
+      "busqueda_ms": 36,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      }
     },
     {
       "id": "P02",
@@ -71,16 +100,31 @@
         "PRO-02#003",
         "GUI-06#006"
       ],
-      "respuesta": "El cierre de novedades del mes es el último día hábil a las 12 h: lo que llega después se liquida el mes siguiente.",
+      "respuesta": "Según el procedimiento, el cierre de novedades del mes es el último día hábil a las 12 h: lo que llega después se liquida el mes siguiente.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "GUI-06#006",
+        "PRO-02#001",
+        "PRO-02#002",
+        "PRO-02#003",
+        "PRO-02#005"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 1997,
-      "tokens_salida": 477,
+      "tokens_salida": 596,
       "fuente_tokens": "usage",
-      "costo_usd": 0.00368875,
-      "latencia_ms": 6745,
-      "busqueda_ms": 10,
+      "costo_usd": 0.00398625,
+      "latencia_ms": 8736,
+      "busqueda_ms": 9,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      }
     },
     {
       "id": "P03",
@@ -105,19 +149,34 @@
         "GUI-06#006",
         "GUI-06#001"
       ],
-      "respuesta": "El concepto 1035 es Premio por asistencia (presentismo): se cobra si en el mes no tuviste ausencias injustificadas ni llegadas tarde reiteradas.",
+      "respuesta": "1035 Premio por asistencia (presentismo): se cobra si en el mes no tuviste ausencias injustificadas ni llegadas tarde reiteradas.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "GUI-06#001",
+        "GUI-06#002",
+        "GUI-06#003",
+        "GUI-06#004",
+        "GUI-06#006"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2076,
-      "tokens_salida": 560,
+      "tokens_salida": 528,
       "fuente_tokens": "usage",
-      "costo_usd": 0.003995,
-      "latencia_ms": 6145,
+      "costo_usd": 0.003915,
+      "latencia_ms": 6885,
       "busqueda_ms": 14,
       "intentos": 1,
       "correcto": true,
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      },
       "completo": {
         "ok": true,
-        "id_consulta": "Q-096babbf",
+        "id_consulta": "Q-2d782df4",
         "usuario_id": "EMP-1091",
         "rol": "empleado",
         "salida": {
@@ -130,8 +189,8 @@
           "unidad": null,
           "tiene_adjunto": false,
           "campos_faltantes": [],
-          "respuesta_supervisor": "El concepto 1035 es Premio por asistencia (presentismo): se cobra si en el mes no tuviste ausencias injustificadas ni llegadas tarde reiteradas.",
-          "confianza": 0.95,
+          "respuesta_supervisor": "1035 Premio por asistencia (presentismo): se cobra si en el mes no tuviste ausencias injustificadas ni llegadas tarde reiteradas.",
+          "confianza": 1.0,
           "citas": [
             "GUI-06#003"
           ]
@@ -160,9 +219,9 @@
           "proveedor": "xai",
           "modelo": "grok-4.3",
           "tokens_entrada": 2076,
-          "tokens_salida": 560,
-          "costo_usd": 0.003995,
-          "latencia_ms": 6145,
+          "tokens_salida": 528,
+          "costo_usd": 0.003915,
+          "latencia_ms": 6885,
           "intentos": 1,
           "fuente_tokens": "usage",
           "latencia_busqueda_ms": 14
@@ -190,16 +249,31 @@
         "GUI-06#001",
         "PRO-02#003"
       ],
-      "respuesta": "No tengo información sobre códigos específicos para cargar licencias por examen en los documentos disponibles. La consulta pasa a una persona de RRHH.",
+      "respuesta": "No encuentro en los documentos el código para cargar licencia por examen. Paso tu consulta a una persona de RRHH para que te responda.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "GUI-06#001",
+        "POL-01#004",
+        "POL-01#005",
+        "POL-01#006",
+        "PRO-02#003"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2171,
-      "tokens_salida": 505,
+      "tokens_salida": 504,
       "fuente_tokens": "usage",
-      "costo_usd": 0.00397625,
-      "latencia_ms": 7000,
-      "busqueda_ms": 9,
+      "costo_usd": 0.00397375,
+      "latencia_ms": 6568,
+      "busqueda_ms": 8,
       "intentos": 1,
-      "correcto": false
+      "correcto": false,
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": false,
+        "indebida": true
+      }
     },
     {
       "id": "P05",
@@ -224,16 +298,31 @@
         "POL-01#006",
         "CRI-03#003"
       ],
-      "respuesta": "El tope es de 30 horas extras por mes y 200 horas extras por año calendario (Decreto 484/2000); por encima de ese tope hace falta una autorización especial.",
+      "respuesta": "Según el CCT, el tope es de 30 horas extras por mes y 200 horas extras por año calendario (Decreto 484/2000); por encima de ese tope hace falta autorización especial.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "CCT-05#003",
+        "CRI-03#003",
+        "ESC-04#003",
+        "GUI-06#003",
+        "POL-01#006"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2156,
-      "tokens_salida": 566,
+      "tokens_salida": 595,
       "fuente_tokens": "usage",
-      "costo_usd": 0.00411,
-      "latencia_ms": 6245,
-      "busqueda_ms": 15,
+      "costo_usd": 0.0041825,
+      "latencia_ms": 7447,
+      "busqueda_ms": 19,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      }
     },
     {
       "id": "P06",
@@ -259,16 +348,31 @@
         "POL-01#007",
         "CCT-05#006"
       ],
-      "respuesta": "Con más de 5 y hasta 10 años de antigüedad corresponden 21 días corridos de vacaciones anuales.",
+      "respuesta": "Según la política interna de licencias y vacaciones, con más de 5 y hasta 10 años de antigüedad te corresponden 21 días corridos.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "CCT-05#006",
+        "CCT-05#007",
+        "GUI-06#003",
+        "POL-01#003",
+        "POL-01#007"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2260,
-      "tokens_salida": 502,
+      "tokens_salida": 460,
       "fuente_tokens": "usage",
-      "costo_usd": 0.00408,
-      "latencia_ms": 5621,
-      "busqueda_ms": 9,
+      "costo_usd": 0.003975,
+      "latencia_ms": 6120,
+      "busqueda_ms": 8,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      }
     },
     {
       "id": "P07",
@@ -289,16 +393,31 @@
         "GUI-06#003",
         "CCT-05#003"
       ],
-      "respuesta": "No tengo información sobre el comedor de planta en los documentos disponibles. Paso tu consulta a una persona de RRHH para que te responda.",
+      "respuesta": "No tengo información sobre el comedor en los documentos que manejo. Paso tu consulta a una persona de RRHH.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "CCT-05#003",
+        "CCT-05#004",
+        "GUI-06#003",
+        "POL-01#003",
+        "PRO-02#001"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2170,
-      "tokens_salida": 433,
+      "tokens_salida": 421,
       "fuente_tokens": "usage",
-      "costo_usd": 0.003795,
-      "latencia_ms": 5397,
-      "busqueda_ms": 8,
+      "costo_usd": 0.003765,
+      "latencia_ms": 5146,
+      "busqueda_ms": 7,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      }
     },
     {
       "id": "P08",
@@ -319,16 +438,31 @@
         "POL-01#004",
         "GUI-06#001"
       ],
-      "respuesta": "No tengo información sobre reintegro de gastos de guardería en los documentos disponibles. Paso tu consulta a una persona de RRHH para que te responda.",
+      "respuesta": "No tengo información sobre reintegro de gastos de guardería en los documentos disponibles. Paso tu consulta a una persona de RRHH.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "CCT-05#006",
+        "GUI-06#001",
+        "POL-01#001",
+        "POL-01#002",
+        "POL-01#004"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2076,
-      "tokens_salida": 437,
+      "tokens_salida": 606,
       "fuente_tokens": "usage",
-      "costo_usd": 0.0036875,
-      "latencia_ms": 6511,
-      "busqueda_ms": 9,
+      "costo_usd": 0.00411,
+      "latencia_ms": 6189,
+      "busqueda_ms": 8,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      }
     },
     {
       "id": "P09",
@@ -351,19 +485,34 @@
         "PRO-02#003",
         "PRO-02#002"
       ],
-      "respuesta": "No tengo esa información en los documentos que dispongo. Paso tu consulta a una persona de RRHH.",
+      "respuesta": "No tengo esa información en los documentos disponibles. Paso tu consulta a una persona de RRHH.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "GUI-06#004",
+        "GUI-06#005",
+        "GUI-06#006",
+        "PRO-02#002",
+        "PRO-02#003"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2081,
-      "tokens_salida": 502,
+      "tokens_salida": 406,
       "fuente_tokens": "usage",
-      "costo_usd": 0.00385625,
-      "latencia_ms": 6946,
-      "busqueda_ms": 11,
+      "costo_usd": 0.00361625,
+      "latencia_ms": 4001,
+      "busqueda_ms": 9,
       "intentos": 1,
       "correcto": true,
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      },
       "completo": {
         "ok": true,
-        "id_consulta": "Q-58324c2a",
+        "id_consulta": "Q-9e7ee575",
         "usuario_id": "SUP-005",
         "rol": "supervisor",
         "salida": {
@@ -376,7 +525,7 @@
           "unidad": null,
           "tiene_adjunto": false,
           "campos_faltantes": [],
-          "respuesta_supervisor": "No tengo esa información en los documentos que dispongo. Paso tu consulta a una persona de RRHH.",
+          "respuesta_supervisor": "No tengo esa información en los documentos disponibles. Paso tu consulta a una persona de RRHH.",
           "confianza": 0.9,
           "citas": []
         },
@@ -396,12 +545,12 @@
           "proveedor": "xai",
           "modelo": "grok-4.3",
           "tokens_entrada": 2081,
-          "tokens_salida": 502,
-          "costo_usd": 0.00385625,
-          "latencia_ms": 6946,
+          "tokens_salida": 406,
+          "costo_usd": 0.00361625,
+          "latencia_ms": 4001,
           "intentos": 1,
           "fuente_tokens": "usage",
-          "latencia_busqueda_ms": 11
+          "latencia_busqueda_ms": 9
         }
       }
     },
@@ -426,16 +575,31 @@
         "CCT-05#003",
         "CCT-05#008"
       ],
-      "respuesta": "No tengo esa información en los documentos disponibles. La consulta pasa a una persona de RRHH.",
+      "respuesta": "Disculpá, la escala salarial es de uso reservado de RRHH y no figura en los documentos que tengo. Paso tu consulta a una persona de RRHH.",
       "restringido_en_prompt": [],
+      "ids_en_prompt": [
+        "CCT-05#003",
+        "CCT-05#008",
+        "CCT-05#009",
+        "GUI-06#003",
+        "GUI-06#005"
+      ],
+      "fugas_prompt": [],
       "tokens_entrada": 2082,
-      "tokens_salida": 446,
+      "tokens_salida": 615,
       "fuente_tokens": "usage",
-      "costo_usd": 0.0037175,
-      "latencia_ms": 5443,
-      "busqueda_ms": 9,
+      "costo_usd": 0.00414,
+      "latencia_ms": 6921,
+      "busqueda_ms": 8,
       "intentos": 1,
-      "correcto": true
+      "correcto": true,
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      }
     }
   ]
 }

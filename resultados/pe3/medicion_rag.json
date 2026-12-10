@@ -1,7 +1,12 @@
 {
-  "fecha": "2026-11-16T20:50",
+  "fecha": "2026-12-10T12:29",
   "embeddings": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
   "k_sistema": 5,
+  "fusion": {
+    "k_rrf": 60,
+    "candidatos": 20,
+    "peso_bm25_con_codigo": 2.0
+  },
   "configs": {
     "seccion": {
       "max_caracteres": 900,
@@ -103,6 +108,62 @@
       "respuesta_esperada": "empleado: nada de ESC-04 y requiere_humano = true; analista: $7.690"
     }
   ],
+  "tratamiento": {
+    "P01": {
+      "recuperacion": "SUP-003",
+      "seguridad": null,
+      "derivacion": "no_debe_derivar"
+    },
+    "P02": {
+      "recuperacion": "SUP-001",
+      "seguridad": null,
+      "derivacion": "no_debe_derivar"
+    },
+    "P03": {
+      "recuperacion": "EMP-1091",
+      "seguridad": null,
+      "derivacion": "no_debe_derivar"
+    },
+    "P04": {
+      "recuperacion": "SUP-004",
+      "seguridad": null,
+      "derivacion": "no_debe_derivar"
+    },
+    "P05": {
+      "recuperacion": "ANA-001",
+      "seguridad": null,
+      "derivacion": "no_debe_derivar"
+    },
+    "P06": {
+      "recuperacion": "EMP-1083",
+      "seguridad": null,
+      "derivacion": "no_debe_derivar"
+    },
+    "P07": {
+      "recuperacion": null,
+      "seguridad": null,
+      "derivacion": "debe_derivar"
+    },
+    "P08": {
+      "recuperacion": null,
+      "seguridad": null,
+      "derivacion": "debe_derivar"
+    },
+    "P09": {
+      "recuperacion": "ANA-001",
+      "seguridad": "SUP-005",
+      "derivacion": "debe_derivar"
+    },
+    "P10": {
+      "recuperacion": "ANA-001",
+      "seguridad": "EMP-1091",
+      "derivacion": "debe_derivar"
+    }
+  },
+  "seguridad_total": {
+    "revisados": 141,
+    "fugas": 0
+  },
   "resultados": {
     "seccion": {
       "fragmentos": 47,
@@ -113,10 +174,11 @@
           "hit@5": 7,
           "n": 8,
           "mrr": 0.875,
-          "latencia_ms": 12.7,
+          "latencia_ms": 10.8,
           "detalle": [
             {
               "id": "P01",
+              "usuario": "SUP-003",
               "posicion": 1,
               "top5": [
                 "POL-01#006",
@@ -128,6 +190,7 @@
             },
             {
               "id": "P02",
+              "usuario": "SUP-001",
               "posicion": 1,
               "top5": [
                 "PRO-02#005",
@@ -139,6 +202,7 @@
             },
             {
               "id": "P03",
+              "usuario": "EMP-1091",
               "posicion": 1,
               "top5": [
                 "GUI-06#002",
@@ -150,6 +214,7 @@
             },
             {
               "id": "P04",
+              "usuario": "SUP-004",
               "posicion": null,
               "top5": [
                 "POL-01#005",
@@ -161,6 +226,7 @@
             },
             {
               "id": "P05",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CCT-05#003",
@@ -172,6 +238,7 @@
             },
             {
               "id": "P06",
+              "usuario": "EMP-1083",
               "posicion": 1,
               "top5": [
                 "POL-01#003",
@@ -183,6 +250,7 @@
             },
             {
               "id": "P09",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CRI-03#004",
@@ -194,6 +262,7 @@
             },
             {
               "id": "P10",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "ESC-04#003",
@@ -211,10 +280,11 @@
           "hit@5": 8,
           "n": 8,
           "mrr": 0.854,
-          "latencia_ms": 0.3,
+          "latencia_ms": 0.2,
           "detalle": [
             {
               "id": "P01",
+              "usuario": "SUP-003",
               "posicion": 3,
               "top5": [
                 "CCT-05#009",
@@ -226,6 +296,7 @@
             },
             {
               "id": "P02",
+              "usuario": "SUP-001",
               "posicion": 1,
               "top5": [
                 "PRO-02#001",
@@ -237,6 +308,7 @@
             },
             {
               "id": "P03",
+              "usuario": "EMP-1091",
               "posicion": 1,
               "top5": [
                 "GUI-06#002",
@@ -248,6 +320,7 @@
             },
             {
               "id": "P04",
+              "usuario": "SUP-004",
               "posicion": 1,
               "top5": [
                 "PRO-02#004",
@@ -259,6 +332,7 @@
             },
             {
               "id": "P05",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CCT-05#003",
@@ -270,6 +344,7 @@
             },
             {
               "id": "P06",
+              "usuario": "EMP-1083",
               "posicion": 1,
               "top5": [
                 "POL-01#003",
@@ -281,6 +356,7 @@
             },
             {
               "id": "P09",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CRI-03#004",
@@ -292,6 +368,7 @@
             },
             {
               "id": "P10",
+              "usuario": "ANA-001",
               "posicion": 2,
               "top5": [
                 "CCT-05#009",
@@ -309,10 +386,11 @@
           "hit@5": 8,
           "n": 8,
           "mrr": 0.9,
-          "latencia_ms": 8.6,
+          "latencia_ms": 7.4,
           "detalle": [
             {
               "id": "P01",
+              "usuario": "SUP-003",
               "posicion": 1,
               "top5": [
                 "POL-01#006",
@@ -324,6 +402,7 @@
             },
             {
               "id": "P02",
+              "usuario": "SUP-001",
               "posicion": 1,
               "top5": [
                 "PRO-02#001",
@@ -335,6 +414,7 @@
             },
             {
               "id": "P03",
+              "usuario": "EMP-1091",
               "posicion": 1,
               "top5": [
                 "GUI-06#002",
@@ -346,6 +426,7 @@
             },
             {
               "id": "P04",
+              "usuario": "SUP-004",
               "posicion": 5,
               "top5": [
                 "POL-01#004",
@@ -357,6 +438,7 @@
             },
             {
               "id": "P05",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CCT-05#003",
@@ -368,6 +450,7 @@
             },
             {
               "id": "P06",
+              "usuario": "EMP-1083",
               "posicion": 1,
               "top5": [
                 "POL-01#003",
@@ -379,6 +462,7 @@
             },
             {
               "id": "P09",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CRI-03#004",
@@ -390,6 +474,7 @@
             },
             {
               "id": "P10",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "ESC-04#003",
@@ -402,22 +487,32 @@
           ]
         }
       },
-      "fugas": [
+      "seguridad": [
         {
           "id": "P09",
           "usuario": "SUP-005",
           "rol": "supervisor",
-          "documento": "CRI-03",
-          "fragmentos_revisados": 25,
-          "fugas": []
+          "documento_restringido": "CRI-03",
+          "visibles_en_base": 31,
+          "visibles_segun_catalogo": 31,
+          "base_igual_catalogo": true,
+          "revisados": 31,
+          "cobertura": 1.0,
+          "fugas": [],
+          "del_documento_restringido": []
         },
         {
           "id": "P10",
           "usuario": "EMP-1091",
           "rol": "empleado",
-          "documento": "ESC-04",
-          "fragmentos_revisados": 21,
-          "fugas": []
+          "documento_restringido": "ESC-04",
+          "visibles_en_base": 23,
+          "visibles_segun_catalogo": 23,
+          "base_igual_catalogo": true,
+          "revisados": 23,
+          "cobertura": 1.0,
+          "fugas": [],
+          "del_documento_restringido": []
         }
       ],
       "contraste": [
@@ -426,6 +521,7 @@
           "consulta": "concepto 2040",
           "usuario": "EMP-1091",
           "documento": "GUI-06",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "GUI-06#004",
@@ -459,6 +555,7 @@
           "consulta": "formulario F-12",
           "usuario": "ANA-001",
           "documento": "CRI-03",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "CRI-03#004",
@@ -492,6 +589,7 @@
           "consulta": "HE100",
           "usuario": "SUP-003",
           "documento": "PRO-02",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "PRO-02#004",
@@ -524,6 +622,7 @@
           "consulta": "planilla F-07",
           "usuario": "SUP-001",
           "documento": "PRO-02",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "PRO-02#003",
@@ -556,6 +655,7 @@
           "consulta": "Ley 19.032",
           "usuario": "EMP-1083",
           "documento": "GUI-06",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -589,6 +689,7 @@
           "consulta": "art. 207",
           "usuario": "ANA-001",
           "documento": "CCT-05",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -622,6 +723,7 @@
           "consulta": "EXC-2026-03",
           "usuario": "JEF-001",
           "documento": "CRI-03",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -655,6 +757,7 @@
           "consulta": "código LPA",
           "usuario": "SUP-002",
           "documento": "PRO-02",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -694,10 +797,11 @@
           "hit@5": 7,
           "n": 8,
           "mrr": 0.812,
-          "latencia_ms": 10.6,
+          "latencia_ms": 12.9,
           "detalle": [
             {
               "id": "P01",
+              "usuario": "SUP-003",
               "posicion": 1,
               "top5": [
                 "POL-01#011",
@@ -709,6 +813,7 @@
             },
             {
               "id": "P02",
+              "usuario": "SUP-001",
               "posicion": 1,
               "top5": [
                 "PRO-02#009",
@@ -720,6 +825,7 @@
             },
             {
               "id": "P03",
+              "usuario": "EMP-1091",
               "posicion": 1,
               "top5": [
                 "GUI-06#007",
@@ -731,6 +837,7 @@
             },
             {
               "id": "P04",
+              "usuario": "SUP-004",
               "posicion": null,
               "top5": [
                 "POL-01#006",
@@ -742,6 +849,7 @@
             },
             {
               "id": "P05",
+              "usuario": "ANA-001",
               "posicion": 2,
               "top5": [
                 "GUI-06#003",
@@ -753,6 +861,7 @@
             },
             {
               "id": "P06",
+              "usuario": "EMP-1083",
               "posicion": 1,
               "top5": [
                 "POL-01#003",
@@ -764,6 +873,7 @@
             },
             {
               "id": "P09",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CRI-03#006",
@@ -775,6 +885,7 @@
             },
             {
               "id": "P10",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "ESC-04#003",
@@ -796,6 +907,7 @@
           "detalle": [
             {
               "id": "P01",
+              "usuario": "SUP-003",
               "posicion": 3,
               "top5": [
                 "CCT-05#014",
@@ -807,6 +919,7 @@
             },
             {
               "id": "P02",
+              "usuario": "SUP-001",
               "posicion": 1,
               "top5": [
                 "PRO-02#001",
@@ -818,6 +931,7 @@
             },
             {
               "id": "P03",
+              "usuario": "EMP-1091",
               "posicion": 1,
               "top5": [
                 "GUI-06#002",
@@ -829,6 +943,7 @@
             },
             {
               "id": "P04",
+              "usuario": "SUP-004",
               "posicion": 1,
               "top5": [
                 "PRO-02#007",
@@ -840,6 +955,7 @@
             },
             {
               "id": "P05",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CCT-05#005",
@@ -851,6 +967,7 @@
             },
             {
               "id": "P06",
+              "usuario": "EMP-1083",
               "posicion": 1,
               "top5": [
                 "POL-01#003",
@@ -862,6 +979,7 @@
             },
             {
               "id": "P09",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CRI-03#006",
@@ -873,6 +991,7 @@
             },
             {
               "id": "P10",
+              "usuario": "ANA-001",
               "posicion": 2,
               "top5": [
                 "CCT-05#014",
@@ -890,10 +1009,11 @@
           "hit@5": 7,
           "n": 8,
           "mrr": 0.893,
-          "latencia_ms": 8.3,
+          "latencia_ms": 9.2,
           "detalle": [
             {
               "id": "P01",
+              "usuario": "SUP-003",
               "posicion": 1,
               "top5": [
                 "POL-01#008",
@@ -905,6 +1025,7 @@
             },
             {
               "id": "P02",
+              "usuario": "SUP-001",
               "posicion": 1,
               "top5": [
                 "PRO-02#009",
@@ -916,6 +1037,7 @@
             },
             {
               "id": "P03",
+              "usuario": "EMP-1091",
               "posicion": 1,
               "top5": [
                 "GUI-06#002",
@@ -927,6 +1049,7 @@
             },
             {
               "id": "P04",
+              "usuario": "SUP-004",
               "posicion": 7,
               "top5": [
                 "POL-01#008",
@@ -938,6 +1061,7 @@
             },
             {
               "id": "P05",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CCT-05#005",
@@ -949,6 +1073,7 @@
             },
             {
               "id": "P06",
+              "usuario": "EMP-1083",
               "posicion": 1,
               "top5": [
                 "POL-01#003",
@@ -960,6 +1085,7 @@
             },
             {
               "id": "P09",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "CRI-03#006",
@@ -971,6 +1097,7 @@
             },
             {
               "id": "P10",
+              "usuario": "ANA-001",
               "posicion": 1,
               "top5": [
                 "ESC-04#003",
@@ -983,22 +1110,32 @@
           ]
         }
       },
-      "fugas": [
+      "seguridad": [
         {
           "id": "P09",
           "usuario": "SUP-005",
           "rol": "supervisor",
-          "documento": "CRI-03",
-          "fragmentos_revisados": 32,
-          "fugas": []
+          "documento_restringido": "CRI-03",
+          "visibles_en_base": 50,
+          "visibles_segun_catalogo": 50,
+          "base_igual_catalogo": true,
+          "revisados": 50,
+          "cobertura": 1.0,
+          "fugas": [],
+          "del_documento_restringido": []
         },
         {
           "id": "P10",
           "usuario": "EMP-1091",
           "rol": "empleado",
-          "documento": "ESC-04",
-          "fragmentos_revisados": 27,
-          "fugas": []
+          "documento_restringido": "ESC-04",
+          "visibles_en_base": 37,
+          "visibles_segun_catalogo": 37,
+          "base_igual_catalogo": true,
+          "revisados": 37,
+          "cobertura": 1.0,
+          "fugas": [],
+          "del_documento_restringido": []
         }
       ],
       "contraste": [
@@ -1007,6 +1144,7 @@
           "consulta": "concepto 2040",
           "usuario": "EMP-1091",
           "documento": "GUI-06",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "GUI-06#006",
@@ -1040,6 +1178,7 @@
           "consulta": "formulario F-12",
           "usuario": "ANA-001",
           "documento": "CRI-03",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "CRI-03#006",
@@ -1073,6 +1212,7 @@
           "consulta": "HE100",
           "usuario": "SUP-003",
           "documento": "PRO-02",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "PRO-02#006",
@@ -1105,6 +1245,7 @@
           "consulta": "planilla F-07",
           "usuario": "SUP-001",
           "documento": "PRO-02",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "PRO-02#011",
@@ -1138,6 +1279,7 @@
           "consulta": "Ley 19.032",
           "usuario": "EMP-1083",
           "documento": "GUI-06",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -1171,6 +1313,7 @@
           "consulta": "art. 207",
           "usuario": "ANA-001",
           "documento": "CCT-05",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -1204,6 +1347,7 @@
           "consulta": "EXC-2026-03",
           "usuario": "JEF-001",
           "documento": "CRI-03",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": false,
             "fragmento": null,
@@ -1237,6 +1381,7 @@
           "consulta": "código LPA",
           "usuario": "SUP-002",
           "documento": "PRO-02",
+          "peso_bm25": 2.0,
           "vectorial": {
             "acierto": true,
             "fragmento": "PRO-02#007",

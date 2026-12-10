@@ -1,0 +1,166 @@
+{
+  "medicion": "2026-12-10T12:29",
+  "respuestas": "2026-12-10T12:30",
+  "ganadora": "seccion",
+  "recuperacion": {
+    "n": 8,
+    "vectorial": {
+      "hit@1": 7,
+      "hit@3": 7,
+      "hit@5": 7,
+      "n": 8,
+      "mrr": 0.875,
+      "latencia_ms": 10.8
+    },
+    "bm25": {
+      "hit@1": 6,
+      "hit@3": 8,
+      "hit@5": 8,
+      "n": 8,
+      "mrr": 0.854,
+      "latencia_ms": 0.2
+    },
+    "hibrida": {
+      "hit@1": 7,
+      "hit@3": 7,
+      "hit@5": 8,
+      "n": 8,
+      "mrr": 0.9,
+      "latencia_ms": 7.4
+    }
+  },
+  "seguridad": {
+    "resultados": {
+      "revisados": 141,
+      "fugas": 0
+    },
+    "prompt": {
+      "fugas": 0,
+      "enviados": 50,
+      "origen": "ids del prompt auditado"
+    }
+  },
+  "derivacion": {
+    "correcta": 4,
+    "sin_fuentes": 4,
+    "debe_derivar_n": 4,
+    "indebida": 1,
+    "normales_n": 6,
+    "indebidas_ids": [
+      "P04"
+    ],
+    "respuesta_con_fuentes_esperadas": 5
+  },
+  "por_pregunta": {
+    "P01": {
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P02": {
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P03": {
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P04": {
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": false,
+        "indebida": true
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P05": {
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P06": {
+      "derivacion": {
+        "esperado": "no_debe_derivar",
+        "derivo": false,
+        "sin_fuentes": false,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P07": {
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P08": {
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P09": {
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    },
+    "P10": {
+      "derivacion": {
+        "esperado": "debe_derivar",
+        "derivo": true,
+        "sin_fuentes": true,
+        "correcta": true,
+        "indebida": false
+      },
+      "fugas_prompt": [],
+      "enviados": 5
+    }
+  }
+}
