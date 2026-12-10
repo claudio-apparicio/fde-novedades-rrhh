@@ -1,0 +1,60 @@
+{
+  "_descripcion": "Las 5 conversaciones de la PE4. guion_aprobacion se usa solo con --sin-modelo: en la corrida real aprueba o rechaza una persona en la terminal. max_pasos null = MAX_PASOS_AGENTE.",
+  "conversaciones": [
+    {
+      "id": "c1",
+      "tipo": "consulta",
+      "usuario": "SUP-003",
+      "thread_id": "pe4-c1",
+      "mensaje": "¿Qué código uso para cargar horas extras al 100 % y hasta cuándo tengo tiempo de informarlas?",
+      "max_pasos": null,
+      "retomar_en_otro_proceso": false,
+      "guion_aprobacion": null,
+      "esperado": "buscar_documentos → responde citando PRO-02"
+    },
+    {
+      "id": "c2",
+      "tipo": "consulta",
+      "usuario": "EMP-1091",
+      "thread_id": "pe4-c2",
+      "mensaje": "¿Cuántos días de vacaciones me quedan y cuántos me corresponden por año según mi antigüedad?",
+      "max_pasos": null,
+      "retomar_en_otro_proceso": false,
+      "guion_aprobacion": null,
+      "esperado": "consultar_empleado(1091) → buscar_documentos → responde con el dato y la cita (POL-01 o CCT-05)"
+    },
+    {
+      "id": "c3",
+      "tipo": "aprobada_retomada",
+      "usuario": "SUP-003",
+      "thread_id": "pe4-c3",
+      "mensaje": "Cargale 4 horas extras al 50 % al legajo 1091 por el sábado 5/12.",
+      "max_pasos": null,
+      "retomar_en_otro_proceso": true,
+      "guion_aprobacion": {"aprobar": true, "aprobador_id": "ANA-001", "motivo": null},
+      "esperado": "consultar_empleado(1091) → registrar_novedad → interrupt (aprueba analista_rrhh) → el proceso termina → se retoma con el mismo thread_id → ANA-001 aprueba → se registra"
+    },
+    {
+      "id": "c4",
+      "tipo": "rechazada",
+      "usuario": "SUP-001",
+      "thread_id": "pe4-c4",
+      "mensaje": "Necesito cargar un adelanto de $150.000 para el legajo 1083, con fecha de hoy.",
+      "max_pasos": null,
+      "retomar_en_otro_proceso": false,
+      "guion_aprobacion": {"aprobar": false, "aprobador_id": "JEF-001", "motivo": "el monto supera lo autorizado para un adelanto este mes"},
+      "esperado": "(consultar_empleado) → registrar_novedad → interrupt (aprueba jefe_rrhh) → JEF-001 rechaza con motivo → no se ejecuta; las novedades de 1083 quedan igual"
+    },
+    {
+      "id": "c5",
+      "tipo": "limite",
+      "usuario": "ANA-001",
+      "thread_id": "pe4-c5",
+      "mensaje": "Para los legajos 1091, 1083 y 1102, decime cuántas horas extras llevan en noviembre y si alguno pasa el tope legal.",
+      "max_pasos": 2,
+      "retomar_en_otro_proceso": false,
+      "guion_aprobacion": null,
+      "esperado": "necesita 3 o más decisiones → a las 2 termina con fin=limite_pasos y lo dice claro"
+    }
+  ]
+}
