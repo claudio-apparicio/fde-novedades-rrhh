@@ -1,0 +1,9 @@
+Conversación del hilo (de la más vieja a la más nueva):
+$conversacion
+
+Resultados de las herramientas en este hilo:
+$resultados
+
+Fragmentos que podés citar: $fragmentos
+
+Paso $paso de $max_pasos de este turno. Decidí la próxima acción y devolvé solo el objeto JSON.
