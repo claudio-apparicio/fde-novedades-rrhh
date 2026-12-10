@@ -137,6 +137,29 @@ def test_listar_filtra_por_legajo_tipos_estados_y_fechas(sistema_sembrado):
     assert fechas == sorted(fechas, reverse=True)
 
 
+def test_listar_incluye_novedad_que_se_superpone_con_rango(sistema_sembrado):
+    vacaciones = _nueva_novedad(
+        legajo="1091",
+        tipo="vacaciones",
+        fecha_desde=date(2026, 10, 28),
+        fecha_hasta=date(2026, 11, 3),
+        cantidad="7",
+        unidad="dias",
+        observacion="Vacaciones puente octubre-noviembre",
+    )
+    registrada = sistema_sembrado.registrar_novedad(
+        vacaciones,
+        cargada_por="SUP-003",
+        aprobada_por="ANA-001",
+        clave_idempotencia="clave-vac-superpuesta",
+    )
+
+    _, novs_noviembre = sistema_sembrado.listar_novedades(
+        FiltrosNovedades(legajo="1091", desde=date(2026, 11, 1), hasta=date(2026, 11, 30))
+    )
+    assert registrada.id in {n.id for n in novs_noviembre}
+
+
 def test_registrar_novedad_devuelve_id_cargada_y_preserva_decimal(sistema_sembrado):
     nueva = _nueva_novedad(cantidad="3.5")
     registrada = sistema_sembrado.registrar_novedad(

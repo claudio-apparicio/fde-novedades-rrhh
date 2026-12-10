@@ -119,7 +119,7 @@ def _armar_filtros_sql(filtros: FiltrosNovedades) -> tuple[str, list[object]]:
         parametros.extend(est.value for est in filtros.estados)
 
     if filtros.desde is not None:
-        condiciones.append("n.fecha_desde >= ?")
+        condiciones.append("COALESCE(n.fecha_hasta, n.fecha_desde) >= ?")
         parametros.append(filtros.desde.isoformat())
 
     if filtros.hasta is not None:
