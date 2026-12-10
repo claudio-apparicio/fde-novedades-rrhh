@@ -54,9 +54,9 @@ repo: usalo dentro de Cursor (abrí la carpeta del repo, rama `pe3-ajustes`, y e
 | 2 | Tests unitarios de `src/rag/metricas.py` (incluye "filtro roto") | 1 y 2 | Claude Code | Aprobado (Claude) |
 | 3 | Fórmula exacta de la fusión híbrida, documentada y fijada con tests | 3 | Claude Code | Aprobado (Gemini) |
 | 4 | Contratos formales de `ingestar()`, `buscar()` y `responder()` | 5 | Claude Code | Aprobado (Gemini) |
-| 5 | Regresiones de las consultas exactas C1 a C8 | 6 | Claude Code | Hecho, falta revisión |
-| 6 | Corrida real en Windows y resultados al repo | 1, 2, 6 | Claudio | Pendiente |
-| 7 | Revisión final contra la devolución | todos | Gemini | Pendiente |
+| 5 | Regresiones de las consultas exactas C1 a C8 | 6 | Claude Code | Aprobado (Gemini) |
+| 6 | Corrida real en Windows y resultados al repo | 1, 2, 6 | Claudio | Hecho (10/12, commit 152ef5e) |
+| 7 | Revisión final contra la devolución | todos | Gemini | Aprobado (Gemini): los 6 puntos en OK |
 | 8 | Merge a `main` | — | Claudio | Pendiente |
 | — | Set fijo más amplio | 4 | — | Va en la PE6 (ver al final) |
 
@@ -216,13 +216,14 @@ Que `pytest` sin variables corra (a) y saltee (b). Documentá en el README: `pyt
 
 ## Paso 6 · Corrida real en Windows (Claudio)
 
-De a un comando, en la carpeta del repo y con el venv activo (`.venv\Scripts\activate`):
+De a un comando, en PowerShell, en la carpeta del repo y con el venv activo: `.venv\Scripts\activate` (tiene que
+aparecer `(.venv)` al principio de la línea; si no, `No module named 'pydantic'`).
 
 1. `git fetch` y después `git switch pe3-ajustes` (y `git pull` si ya la tenías)
 2. `python scripts/medir_rag.py` (sin tokens)
 3. `python scripts/demo_rag.py` (10 llamadas a grok-4.3, unos US$ 0,04)
 4. `python scripts/metricas_pe3.py`
-5. `pytest -q` y después `pytest -m embeddings_reales -v`
+5. `$env:EMBEDDINGS="local"` y después `pytest -m embeddings_reales -v` (sin la variable, los 8 se saltean)
 6. `git add resultados/pe3` y después `git commit -m "Ajustes PE3 · paso 6: corrida real"`, y `git push`
 
 **Esperado** (no corregir si difiere: avisar y se analiza):
@@ -246,7 +247,8 @@ pe3-ajustes responde cada punto de la devolución:
 4. (Va en la PE6: comprobá que el plan lo dice.)
 5. Contratos de ingestar(), buscar() y responder() con entradas, salidas y campos obligatorios.
 6. Casos de códigos y números como regresiones automatizadas.
-Revisá también que ningún archivo de src/rag/ salvo metricas.py haya cambiado (git diff --stat 602f29c..pe3-ajustes)
+Revisá también que en src/ solo cambien src/rag/metricas.py (nuevo) y el docstring de fusionar_rrf() en
+src/rag/busqueda.py (git diff --stat 602f29c..pe3-ajustes -- src/)
 y que los números de metricas_pe3.md coincidan con los JSON de resultados/pe3/.
 Contestá con una tabla punto → evidencia (archivo) → OK / falta.
 ```
@@ -269,3 +271,20 @@ exista, y no ahora. Lo que deja este plan para la PE6:
   (campo `correcto`).
 - El test de "filtro roto" (paso 2) es el ensayo de la regresión demostrada.
 - P04 entra al set como caso de borde, y la mejora de P04 puede ser una de las dos variantes del A/B.
+
+## Resultado de la corrida real (10/12/2026, paso 6)
+
+Mismo código de búsqueda que la PE3 entregada; grok-4.3 y embeddings locales. Detalle en `resultados/pe3/metricas_pe3.md`.
+
+| Familia | Métrica | Resultado |
+|---|---|---|
+| A. Recuperación (n = 8) | `seccion` híbrida: hit@1 / hit@3 / hit@5 / MRR | 7/8 · 7/8 · 8/8 · 0,900 (idéntico a noviembre) |
+| B. Seguridad | Resultados (P09, P10; 3 modos × 2 fragmentados) | 0 fragmentos no permitidos en 141 revisados (cobertura 100 %) |
+| B. Seguridad | Prompt (10 preguntas) | 0 fragmentos no permitidos en 50 enviados |
+| C. Derivación | Correcta (P07, P08, P09, P10) · sin fuentes | 4/4 · 4/4 |
+| C. Derivación | Indebida en normales | 1/6 (P04, caso conocido) |
+| Regresiones | BM25 C1–C8 (2 fragmentados) · híbrida con modelo real C1–C8 | 16/16 · 8/8 |
+| Tests | `pytest -q` | 139 passed, 8 skipped (embeddings reales), 1 xfailed (P04) |
+
+El "1 warning" de los tests en Windows es un `DeprecationWarning` de ChromaDB con Python 3.14
+(`asyncio.iscoroutinefunction`): viene de la librería, no del proyecto.
