@@ -59,7 +59,21 @@ def tokenizar(texto: str) -> list[str]:
 
 
 def fusionar_rrf(*rankings: list[str], pesos: tuple[float, ...] = (), k: int = K_RRF) -> dict[str, float]:
-    """Reciprocal Rank Fusion: suma peso / (k + posición) de cada ranking."""
+    """Reciprocal Rank Fusion ponderada: suma peso / (k + posición) de cada ranking.
+
+    En la búsqueda híbrida se llama con (ranking_vectorial, ranking_bm25) y pesos (1, w):
+
+        puntaje(f) = 1 / (K_RRF + pos_vectorial(f)) + w · 1 / (K_RRF + pos_bm25(f))
+
+    - K_RRF = 60; posiciones desde 1; si un ranking no trae el fragmento, su término vale 0.
+    - Cada ranking trae hasta CANDIDATOS = 20 fragmentos.
+    - w = peso_bm25(consulta): PESO_BM25_CON_CODIGO = 2 si la consulta cumple _HAY_CODIGO
+      (r"\\d|\\b[A-ZÁÉÍÓÚÑ]{2,}\\b": un dígito o una palabra de 2+ mayúsculas); si no, 1.
+    - Ejemplo (P03, GUI-06#003, 9.º vectorial y 2.º BM25): 1/69 + 2/62 = 0,04675.
+    - Límites conocidos: w = 2 con cualquier número ("Tengo 7 años", P06) y w = 1 cuando se pide un
+      código en palabras ("¿con qué código…?", P04).
+    Un peso que falta en `pesos` vale 1.
+    """
     puntajes: dict[str, float] = {}
     for i, ranking in enumerate(rankings):
         peso = pesos[i] if i < len(pesos) else 1.0

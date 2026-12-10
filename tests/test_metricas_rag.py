@@ -123,7 +123,7 @@ def test_ids_en_prompt_no_cuenta_el_ejemplo_del_sistema(buscador):
 # ---------------------------------------------------------------------------
 # evaluar_derivacion() y resumen_derivacion()
 # ---------------------------------------------------------------------------
-def _fila(id_, tipo, requiere_humano, fuentes, estado="pendiente_aprobacion", ok=True):
+def _fila(id_, tipo, requiere_humano, fuentes, estado="respondida", ok=True):
     return {"id": id_, "tipo": tipo, "ok": ok, "estado": estado, "requiere_humano": requiere_humano,
             "fuentes": fuentes}
 
@@ -134,7 +134,7 @@ FILAS = [
     _fila("S1", "sin_respuesta", True, [], estado="derivada_rrhh"),         # derivación correcta
     _fila("S2", "sin_respuesta", True, ["POL-01#002"], estado="derivada_rrhh"),  # deriva pero cita
     _fila("R1", "restringida", True, [], estado="derivada_rrhh"),           # derivación correcta
-    _fila("R2", "restringida", False, [], estado="pendiente_aprobacion"),   # no derivó
+    _fila("R2", "restringida", False, [], estado="respondida"),   # no derivó
     _fila("R3", "restringida", True, [], estado="validacion", ok=False),    # error del motor
 ]
 

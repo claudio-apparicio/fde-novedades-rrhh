@@ -168,8 +168,20 @@ lee el código.
   le pasa a ChromaDB `where={"rol_<rol>": True}` y el índice BM25 de cada rol se arma con lo que la base
   devuelve para ese rol. Lo restringido no se puntúa ni llega al prompt.
 - **Híbrida:** vectorial (embeddings multilingües locales con fastembed) + BM25 que conserva códigos
-  (`HE100`, `F-12`, `19.032`), fusionados con Reciprocal Rank Fusion. Si la consulta trae un código o un
-  número, el ranking de BM25 pesa el doble.
+  (`HE100`, `F-12`, `19.032`), fusionados con Reciprocal Rank Fusion ponderada (`fusionar_rrf()` en
+  `src/rag/busqueda.py`):
+
+  `puntaje(f) = 1 / (60 + pos_vectorial(f)) + w · 1 / (60 + pos_bm25(f))`
+
+  - Posiciones desde 1. Si un buscador no trae el fragmento, su término vale 0.
+  - Constantes: `K_RRF = 60`; `CANDIDATOS = 20` (cada buscador aporta hasta 20 candidatos);
+    `PESO_BM25_CON_CODIGO = 2`.
+  - `w = 2` si la consulta cumple la regex `\d|\b[A-ZÁÉÍÓÚÑ]{2,}\b` (un dígito o una palabra de 2 o más
+    mayúsculas); si no, `w = 1`.
+  - Ejemplo real (P03, `GUI-06#003`, 9.º en la vectorial y 2.º en BM25): 1/69 + 2/62 = 0,04675.
+  - Límites conocidos: el peso dispara con cualquier número ("Tengo **7** años", P06) y **no** dispara
+    cuando se pide un código en palabras ("¿con qué código…?", P04). Eso explica el error de P04; se mejora
+    y se mide en la PE6 (`tests/test_fusion_hibrida.py` lo deja como `xfail`).
 - **Respuesta con fuentes:** el modelo solo puede citar fragmentos que recibió (si cita otro, la validación
   falla y se reintenta). Una consulta sin citas devuelve `requiere_humano = true` y estado `derivada_rrhh`.
 
