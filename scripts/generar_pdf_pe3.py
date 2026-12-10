@@ -51,6 +51,17 @@ def lado_a_lado(izq, der, proporcion=0.5):
     return tb
 
 
+def texto_seguridad(med: dict) -> str:
+    """Métrica de fugas con numerador, denominador y unidad (devolución PE3: un "0." pegado al título
+    "5." de la sección siguiente se leyó como "0.5"). Acepta la medición nueva y la de noviembre."""
+    if "seguridad_total" in med:
+        s = med["seguridad_total"]
+        return (f"Seguridad (usuario sin permiso, 3 modos, 2 configuraciones, todo lo visible para el rol): "
+                f"{s['fugas']} fragmentos no permitidos en {s['revisados']} revisados (meta: 0 fragmentos)")
+    total = sum(len(f["fugas"]) for r in med["resultados"].values() for f in r["fugas"])
+    return f"Fugas con el usuario sin permiso (3 modos, 2 configuraciones): {total} fragmentos (meta: 0 fragmentos)"
+
+
 def si_no(b: bool, si="sí", no="no") -> str:
     return f"<font color='{'#1e7a46' if b else '#b3261e'}'><b>{si if b else no}</b></font>"
 
@@ -197,9 +208,8 @@ def main() -> int:
               P(esc(f"Ganó '{ganadora}' (fila resaltada): hit@5 = {gm['hit@5']}/{n}, hit@1 = {gm['hit@1']}/{n}, "
                     f"MRR = {gm['mrr']:.3f}. Criterio: hit@5 (lo que llega al modelo), luego hit@1 y MRR. "
                     "Cuentan las 6 normales y las 2 restringidas preguntadas por el analista (autorizado); las 2 sin "
-                    "respuesta no tienen documento correcto y se evalúan con requiere_humano (sección 3). Fugas con "
-                    "el usuario sin permiso (top-50, 3 modos, 2 configuraciones): "
-                    f"{sum(len(f['fugas']) for r in med['resultados'].values() for f in r['fugas'])}."), chico)]
+                    "respuesta no tienen documento correcto y se evalúan con requiere_humano (sección 3). "
+                    + texto_seguridad(med)), chico)]
 
     # ---------------- 5. Contraste ----------------
     story.append(P("5. Consultas exactas: la híbrida acierta y la solo vectorial falla (k = 3)", h2))

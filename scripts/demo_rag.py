@@ -2,8 +2,14 @@
 Corre las 10 preguntas de prueba de punta a punta con responder() y el modelo configurado en .env.
 
 Para cada pregunta registra: estado, requiere_humano, fuentes citadas, tokens (campo usage de la API),
-costo, latencia del modelo y de la búsqueda, y revisa el PROMPT que realmente se envió: en las
-preguntas restringidas no puede aparecer ningún fragmento del documento restringido.
+costo, latencia del modelo y de la búsqueda, y revisa el PROMPT que realmente se envió: cada id de
+fragmento del prompt se compara con los permisos del catálogo para el rol de quien pregunta (fuga = uno
+que el rol no puede leer; meta: 0).
+
+Al final resume las dos familias que necesitan al modelo (definiciones en src/rag/metricas.py):
+  Derivación: sin respuesta y restringidas (n = 4) tienen que terminar en requiere_humano, estado
+  derivada_rrhh y sin fuentes; en las normales (n = 6) cuenta como derivación indebida.
+  Seguridad en el prompt: fugas / fragmentos enviados, en las 10 preguntas.
 
 Necesita el índice (python -m src.rag.ingesta) y una clave en .env. Usa el fragmentado que ganó en
 scripts/medir_rag.py (o FRAGMENTADO del .env).
@@ -26,6 +32,7 @@ from src.contrato import Entrada  # noqa: E402
 from src.motor import Motor, configurar_logs  # noqa: E402
 from src.proveedores import ErrorProveedor, Proveedor, crear_proveedor_desde_entorno  # noqa: E402
 from src.rag.busqueda import buscador_por_defecto, fragmentado_por_defecto  # noqa: E402
+from src.rag.metricas import evaluar_derivacion, fugas, ids_en_prompt, permisos_por_fragmento, resumen_derivacion  # noqa: E402
 from src.rag.permisos import obtener_usuario  # noqa: E402
 from src.rag.responder import responder  # noqa: E402
 
@@ -67,6 +74,7 @@ def demo() -> int:
           f"embeddings: {buscador.embeddings.nombre}\n")
 
     preguntas = json.loads((RAIZ / "datos" / "preguntas_rag.json").read_text(encoding="utf-8"))["preguntas"]
+    permisos = permisos_por_fragmento(config)
     filas = []
     for p in preguntas:
         u = obtener_usuario(p["usuario"])
@@ -80,6 +88,7 @@ def demo() -> int:
         prompt = "\n".join(proveedor.prompts[n_prompts:])
         restringido = p.get("documento_restringido")
         en_prompt = sorted({ln[1:11] for ln in prompt.splitlines() if restringido and ln.startswith(f"[{restringido}#")})
+        ids_prompt = ids_en_prompt(prompt)
         m = r.metricas
         fila = {"id": p["id"], "tipo": p["tipo"], "usuario": u.id, "rol": u.rol.value, "pregunta": p["pregunta"],
                 "documentos_esperados": p["documentos_esperados"], "ok": r.ok,
@@ -88,7 +97,8 @@ def demo() -> int:
                 "fuentes": [f.fragmento_id for f in r.fuentes] if r.ok else [],
                 "fragmentos_enviados": r.fragmentos_enviados if r.ok else [],
                 "respuesta": r.salida.respuesta_supervisor if r.ok else r.mensaje,
-                "restringido_en_prompt": en_prompt, "tokens_entrada": m.tokens_entrada,
+                "restringido_en_prompt": en_prompt, "ids_en_prompt": ids_prompt,
+                "fugas_prompt": fugas(ids_prompt, u.rol.value, permisos), "tokens_entrada": m.tokens_entrada,
                 "tokens_salida": m.tokens_salida, "fuente_tokens": m.fuente_tokens, "costo_usd": m.costo_usd,
                 "latencia_ms": m.latencia_ms, "busqueda_ms": m.latencia_busqueda_ms, "intentos": m.intentos}
         if p["tipo"] == "normal":
@@ -96,6 +106,7 @@ def demo() -> int:
                                 and all(f.split("#")[0] in p["documentos_esperados"] for f in fila["fuentes"]))
         else:
             fila["correcto"] = r.requiere_humano and not en_prompt
+        fila["derivacion"] = evaluar_derivacion(fila)
         if p["id"] in MOSTRAR_COMPLETAS:
             fila["completo"] = json.loads(r.model_dump_json())
         filas.append(fila)
@@ -105,9 +116,9 @@ def demo() -> int:
             print(json.dumps({k: fila[k] for k in ("estado", "requiere_humano", "motivo", "fuentes",
                                                    "fragmentos_enviados", "respuesta")},
                              ensure_ascii=False, indent=2))
-        if restringido:
-            print(f"Prompt enviado: fragmentos de {restringido} = {len(en_prompt)} → "
-                  f"{'OK, no llegó nada restringido' if not en_prompt else 'FUGA ' + str(en_prompt)}")
+        print(f"Prompt enviado: {len(ids_prompt)} fragmentos; no permitidos para {u.rol.value} = "
+              f"{len(fila['fugas_prompt'])} → "
+              f"{'OK, no llegó nada restringido' if not fila['fugas_prompt'] else 'FUGA ' + str(fila['fugas_prompt'])}")
         print()
 
     n = len(filas)
@@ -125,6 +136,14 @@ def demo() -> int:
     print(f"Correctas: {correctas}/{n} · normales con fuentes del documento esperado: "
           f"{sum(f['correcto'] for f in filas if f['tipo'] == 'normal')}/6 · sin respuesta y restringidas con "
           f"requiere_humano y sin fuga en el prompt: {sum(f['correcto'] for f in filas if f['tipo'] != 'normal')}/4")
+    der = resumen_derivacion(filas)
+    enviados = sum(len(f["ids_en_prompt"]) for f in filas)
+    fugados = sum(len(f["fugas_prompt"]) for f in filas)
+    print(f"C. Derivación: correcta {der['derivacion_correcta']}/{der['debe_derivar_n']} (sin respuesta y "
+          f"restringidas: requiere_humano, derivada_rrhh y sin fuentes; sin fuentes {der['sin_fuentes']}/"
+          f"{der['debe_derivar_n']}) · indebida en normales {der['derivacion_indebida']}/{der['normales_n']}"
+          + (f" {der['indebidas_ids']}" if der["indebidas_ids"] else ""))
+    print(f"B. Seguridad en el prompt: {fugados} fugas en {enviados} fragmentos enviados (10 preguntas; meta: 0)")
     origen = "campo usage de la API" if filas[0]["fuente_tokens"] == "usage" else "ESTIMADOS por el simulado"
     print(f"Promedio (tokens: {origen}): {prom['tokens_entrada']:.0f} entrada / "
           f"{prom['tokens_salida']:.0f} salida · US$ {prom['costo_usd']:.6f} · modelo {prom['latencia_ms']:.0f} ms · "
@@ -132,7 +151,8 @@ def demo() -> int:
     (DIR_RES / "respuestas_rag.json").write_text(json.dumps(
         {"fecha": datetime.now().isoformat(timespec="minutes"), "proveedor": proveedor.nombre,
          "modelo": proveedor.modelo, "fragmentado": config, "embeddings": buscador.embeddings.nombre,
-         "correctas": correctas, "n": n, "promedios": prom, "filas": filas}, ensure_ascii=False, indent=2),
+         "correctas": correctas, "n": n, "promedios": prom, "derivacion": der,
+         "seguridad_prompt": {"enviados": enviados, "fugas": fugados}, "filas": filas}, ensure_ascii=False, indent=2),
         encoding="utf-8")
     print("\nArchivos: resultados/pe3/respuestas_rag.json, terminal_respuestas_rag.txt")
     return 0

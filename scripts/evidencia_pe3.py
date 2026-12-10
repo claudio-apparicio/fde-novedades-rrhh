@@ -3,9 +3,10 @@ Genera TODA la evidencia de la PE3 y el PDF, en orden, guardando la salida real 
 
   1. python -m src.rag.ingesta                       → resultados/pe3/terminal_ingesta.txt
   2. pytest tests/test_rag_permisos.py -v            → resultados/pe3/terminal_tests_permisos.txt
-  3. python scripts/medir_rag.py                     → resultados/pe3/medicion_rag.* (top-k, fugas, contraste)
-  4. python scripts/demo_rag.py      (usa la clave)  → resultados/pe3/respuestas_rag.* (10 preguntas)
+  3. python scripts/medir_rag.py                     → resultados/pe3/medicion_rag.* (recuperación, seguridad, contraste)
+  4. python scripts/demo_rag.py      (usa la clave)  → resultados/pe3/respuestas_rag.* (10 preguntas, derivación)
   5. python scripts/demo_errores.py  (devolución PE2: error persistente completo, con respuesta cruda)
+  5b. python scripts/metricas_pe3.py                 → resultados/pe3/metricas_pe3.md (las 3 familias por pregunta)
   6. python scripts/generar_pdf_pe3.py               → entrega/FDE_PE3_Aparicio_Claudio.pdf
 
 Uso:  python scripts/evidencia_pe3.py
@@ -58,6 +59,7 @@ def main() -> int:
     if not a.sin_modelo:
         pasos += [("4. 10 preguntas de punta a punta", ["scripts/demo_rag.py"], None, None),
                   ("5. Demo de errores (PE2)", ["scripts/demo_errores.py"], None, None)]
+    pasos.append(("5b. Métricas separadas (recuperación, seguridad, derivación)", ["scripts/metricas_pe3.py"], None, None))
     pasos.append(("6. PDF", ["scripts/generar_pdf_pe3.py"], None, None))
 
     fallas = [t for t, cmd, g, m in pasos if correr(t, cmd, g, m) != 0]
