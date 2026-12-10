@@ -147,6 +147,7 @@ lee el código.
 | Respuesta | `responder(entrada)` → `Salida` + `fuentes` + `requiere_humano` | `src/rag/responder.py` |
 | Permisos | roles, directorio de usuarios y filtro `where` | `src/rag/permisos.py`, `datos/usuarios.json` |
 | Documentos | lectura, limpieza, secciones y fragmentado | `src/rag/documentos.py`, `documentos/` |
+| Contratos formales | entradas, salidas, campos obligatorios, errores y garantías de las tres funciones | [`docs/contratos.md`](docs/contratos.md) |
 
 **Documentos y permisos** (`documentos/catalogo.json`; un archivo que no está en el catálogo no se ingesta):
 
