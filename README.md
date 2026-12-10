@@ -39,7 +39,7 @@ cp .env.example .env               # Windows: copy .env.example .env
 ### Sin clave
 
 ```bash
-pytest                                                    # 87 pruebas, sin clave ni descargas
+pytest                                                    # 167 pruebas, sin clave ni descargas
 PROVEEDOR_LLM=simulado python -m src.motor --mensaje "Juan hizo horas extra el sábado"
 EMBEDDINGS=simulado python -m src.rag.ingesta
 EMBEDDINGS=simulado PROVEEDOR_LLM=simulado python -m src.rag.responder --usuario EMP-1091 \
@@ -107,6 +107,14 @@ EMBEDDINGS_MODELO=
 FRAGMENTADO=
 # Carpeta del índice de ChromaDB (vacío = indice/)
 INDICE_DIR=
+
+# PE4 · Agente (todo opcional)
+# Máximo de pasos (decisiones del modelo) por turno antes de derivar a RRHH (vacío = 6)
+MAX_PASOS_AGENTE=
+# Base SQLite del sistema de liquidación simulado (vacío = datos/sistema_liquidacion.db)
+RUTA_SISTEMA_DB=
+# Base SQLite de los checkpoints del agente, para retomar por thread_id (vacío = datos/checkpoints_agente.db)
+RUTA_CHECKPOINTS=
 ```
 
 ### `.gitignore` (contenido exacto)
@@ -125,6 +133,9 @@ venv/
 # PE3: índice de ChromaDB y modelo de embeddings (se regeneran con python -m src.rag.ingesta)
 indice/
 modelos/
+
+# PE4: bases SQLite del sistema y de los checkpoints (se generan al correr)
+datos/*.db
 
 # Entregables generados (el PDF se sube al aula, no al repo)
 entrega/

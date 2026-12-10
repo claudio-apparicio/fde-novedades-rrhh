@@ -16,6 +16,15 @@ UMBRAL_ADELANTO = Decimal("100000")
 UMBRAL_CONFIANZA = 0.7
 
 
+def aprobador_requerido(tipo: TipoNovedad, cantidad: Decimal) -> Aprobador:
+    """PE4: quién tiene que aprobar una novedad completa. Se eleva al jefe solo si SUPERA el umbral."""
+    if tipo in (TipoNovedad.HORAS_EXTRAS_50, TipoNovedad.HORAS_EXTRAS_100) and cantidad > UMBRAL_HS_EXTRAS:
+        return Aprobador.JEFE_RRHH
+    if tipo == TipoNovedad.ADELANTO and cantidad > UMBRAL_ADELANTO:
+        return Aprobador.JEFE_RRHH
+    return Aprobador.ANALISTA_RRHH
+
+
 def decidir_estado(s: Salida) -> tuple[EstadoNovedad, Optional[Aprobador]]:
     if s.categoria == Categoria.FUERA_DE_TEMA:
         return EstadoNovedad.FUERA_DE_ALCANCE, None

@@ -39,6 +39,27 @@ python scripts/evidencia_pe3.py          # evidencia y PDF de la PE3 (--sin-mode
 python scripts/verificar_clon_limpio.py  # sigue el README desde un clon limpio
 ```
 
+## PE4 · Agente con LangGraph, MCP y aprobación humana
+Antes de tocar nada, leer `docs/contrato_pe4.md` y `docs/plan_pe4.md` (ahí está qué archivos son de cada pista).
+Rama de integración: `pe4-agente`.
+
+- SDK de MCP v2: `MCPServer` y `Client`. Nada de `mcp.server.fastmcp` (en v2 no existe). El servidor no escribe en
+  stdout (lo usa el protocolo): logs a stderr. El cliente lanza el servidor con `sys.executable`.
+- `usuario_id`, `aprobado_por` y `thread_id` los pone el código; el modelo nunca los ve ni los elige.
+
+Comandos de la PE4 (a partir de I1; antes de la integración todavía no andan en `pe4-agente`):
+```bash
+python -m src.sistema.semilla            # a partir de I1: recrea el sistema de liquidación ficticio
+python -m src.mcp_servidor               # a partir de I1: servidor MCP por stdio
+python scripts/cliente_mcp.py            # a partir de I1: lista y llama herramientas del servidor
+python -m src.agente.cli --usuario SUP-003 --thread pe4-c3 "mensaje"              # a partir de I1
+python -m src.agente.cli --thread pe4-c3 --aprobar --aprobador ANA-001            # a partir de I1: retoma
+python -m src.agente.grafo --mermaid     # a partir de I1: escribe docs/grafo_agente.mmd
+python scripts/demo_agente.py            # a partir de I1: las 5 conversaciones (necesita clave)
+python scripts/generar_pdf_pe4.py        # a partir de I1: PDF de la PE4 en entrega/
+python scripts/evidencia_pe4.py          # a partir de I1: todo (--sin-modelo para no gastar tokens)
+```
+
 ## Entorno de Claudio
 Windows, Python con venv en `.venv`. La clave disponible es de xAI (`PROVEEDOR_LLM=xai`, grok-4.3).
 Desde el entorno de Claude no hay salida a las APIs de modelos ni a Hugging Face: las mediciones reales

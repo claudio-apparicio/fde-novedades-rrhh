@@ -136,6 +136,36 @@ CAMPOS_OBLIGATORIOS = {
 
 
 # ---------------------------------------------------------------------------
+# Reglas de una novedad: las usan Salida y, desde la PE4, src/sistema/modelo.NovedadNueva
+# ---------------------------------------------------------------------------
+def validar_fechas(fecha_desde: Optional[date], fecha_hasta: Optional[date],
+                   recibida_en: Optional[datetime]) -> None:
+    """Fechas en orden y dentro de la ventana retroactiva (sin recibida_en, la ventana no se chequea)."""
+    if fecha_desde and fecha_hasta and fecha_hasta < fecha_desde:
+        raise ErrorDeCampo("fecha_hasta", "fecha_hasta no puede ser anterior a fecha_desde")
+    if fecha_desde and recibida_en:
+        limite = recibida_en.date() - timedelta(days=DIAS_MAX_RETROACTIVO)
+        if fecha_desde < limite:
+            raise ErrorDeCampo("fecha_desde", f"fecha_desde {fecha_desde} supera los {DIAS_MAX_RETROACTIVO} "
+                             "días retroactivos")
+
+
+def validar_unidad_y_cantidad(tipo: Optional[TipoNovedad], unidad: Optional[Unidad],
+                              cantidad: Optional[Decimal]) -> None:
+    """Unidad coherente con el tipo y cantidad dentro del rango de su unidad."""
+    if tipo and unidad:
+        esperada = UNIDAD_ESPERADA.get(tipo, Unidad.DIAS)
+        if unidad != esperada:
+            raise ErrorDeCampo("unidad", f"{tipo.value} se informa en '{esperada.value}', "
+                             f"no en '{unidad.value}'")
+    if cantidad is not None and unidad:
+        minimo, maximo = RANGOS_POR_UNIDAD[unidad.value]
+        if not minimo <= cantidad <= maximo:
+            raise ErrorDeCampo("cantidad", f"cantidad {cantidad} {unidad.value} fuera de rango "
+                             f"[{minimo}, {maximo}]")
+
+
+# ---------------------------------------------------------------------------
 # ENTRADA
 # ---------------------------------------------------------------------------
 class Entrada(BaseModel):
@@ -204,27 +234,9 @@ class Salida(BaseModel):
                     f"{cargados + [f.value for f in self.campos_faltantes]}")
             return self
 
-        # Fechas en orden y dentro de la ventana retroactiva
-        if self.fecha_desde and self.fecha_hasta and self.fecha_hasta < self.fecha_desde:
-            raise ErrorDeCampo("fecha_hasta", "fecha_hasta no puede ser anterior a fecha_desde")
-        recibida = (info.context or {}).get("recibida_en")
-        if self.fecha_desde and recibida:
-            limite = recibida.date() - timedelta(days=DIAS_MAX_RETROACTIVO)
-            if self.fecha_desde < limite:
-                raise ErrorDeCampo("fecha_desde", f"fecha_desde {self.fecha_desde} supera los {DIAS_MAX_RETROACTIVO} "
-                                 "días retroactivos")
-
-        # Unidad coherente con el tipo y cantidad dentro del rango de su unidad
-        if self.tipo and self.unidad:
-            esperada = UNIDAD_ESPERADA.get(self.tipo, Unidad.DIAS)
-            if self.unidad != esperada:
-                raise ErrorDeCampo("unidad", f"{self.tipo.value} se informa en '{esperada.value}', "
-                                 f"no en '{self.unidad.value}'")
-        if self.cantidad is not None and self.unidad:
-            minimo, maximo = RANGOS_POR_UNIDAD[self.unidad.value]
-            if not minimo <= self.cantidad <= maximo:
-                raise ErrorDeCampo("cantidad", f"cantidad {self.cantidad} {self.unidad.value} fuera de rango "
-                                 f"[{minimo}, {maximo}]")
+        # Fechas, unidad y cantidad
+        validar_fechas(self.fecha_desde, self.fecha_hasta, contexto.get("recibida_en"))
+        validar_unidad_y_cantidad(self.tipo, self.unidad, self.cantidad)
 
         # Los faltantes declarados tienen que coincidir con los campos vacíos
         esperados = {f for f, campo in CAMPOS_OBLIGATORIOS.items() if getattr(self, campo) is None}

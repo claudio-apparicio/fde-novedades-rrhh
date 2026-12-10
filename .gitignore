@@ -12,6 +12,9 @@ venv/
 indice/
 modelos/
 
+# PE4: bases SQLite del sistema y de los checkpoints (se generan al correr)
+datos/*.db
+
 # Entregables generados (el PDF se sube al aula, no al repo)
 entrega/
 *.pdf
