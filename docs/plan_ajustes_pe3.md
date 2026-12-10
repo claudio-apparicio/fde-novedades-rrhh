@@ -261,9 +261,11 @@ actualizar el estado y arrancar el módulo 4.
 
 La consigna del módulo 6 pide un set de **al menos 15 casos**: 8 normales (los de la PE3 y otros), 3 de
 borde, 2 críticos con la acción de escritura y 2 de permisos o sin respuesta. Además pide chequeos
-deterministas, juez LLM, calibración, regresión demostrada y A/B. Los 2 críticos necesitan la acción de
-escritura del módulo 4, así que el set amplio se arma ahí y no ahora. Lo que deja este plan para la PE6:
-- `src/rag/metricas.py`: sus funciones ya son chequeos deterministas ("no revela un documento restringido",
-  "deriva sin fuentes", "cita el documento esperado").
+deterministas, juez LLM, calibración, regresión demostrada y A/B. Los 2 casos críticos necesitan la acción de
+escritura que se construye en el módulo 4, así que el set amplio se arma en la PE6, cuando esa acción ya
+exista, y no ahora. Lo que deja este plan para la PE6:
+- `src/rag/metricas.py`: `fugas()` y `evaluar_derivacion()` ya son chequeos deterministas ("no revela un
+  documento restringido", "deriva sin fuentes"); "cita el documento esperado" está en `scripts/demo_rag.py`
+  (campo `correcto`).
 - El test de "filtro roto" (paso 2) es el ensayo de la regresión demostrada.
 - P04 entra al set como caso de borde, y la mejora de P04 puede ser una de las dos variantes del A/B.
