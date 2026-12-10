@@ -6,6 +6,12 @@ import pytest
 os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
 
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "embeddings_reales: necesita EMBEDDINGS=local y el modelo ya descargado en modelos/ "
+                   "(correr con: pytest -m embeddings_reales -v)")
+
+
 @pytest.fixture(scope="session")
 def indices(tmp_path_factory):
     from src.rag.embeddings import EmbeddingsSimulado

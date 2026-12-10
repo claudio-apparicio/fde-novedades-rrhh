@@ -32,7 +32,7 @@ def test_cada_campo_del_modelo_esta_documentado(modelo):
 def test_cada_clave_de_los_metadatos_esta_documentada():
     claves = _claves_metadatos()
     assert "rol_supervisor" in claves                       # control: incluye los booleanos por rol
-    faltan = [c for c in claves if c not in EN_BACKTICKS and f"`{c}`" not in CONTRATOS]
+    faltan = [c for c in claves if c not in EN_BACKTICKS]
     assert not faltan, f"claves de Fragmento.metadatos() sin documentar: {faltan}"
 
 

@@ -53,8 +53,8 @@ repo: usalo dentro de Cursor (abrí la carpeta del repo, rama `pe3-ajustes`, y e
 | 1 | Métricas en tres familias + tratamiento de las 10 preguntas | 1 y 2 | Claude | Aprobado (Gemini) |
 | 2 | Tests unitarios de `src/rag/metricas.py` (incluye "filtro roto") | 1 y 2 | Claude Code | Aprobado (Claude) |
 | 3 | Fórmula exacta de la fusión híbrida, documentada y fijada con tests | 3 | Claude Code | Aprobado (Gemini) |
-| 4 | Contratos formales de `ingestar()`, `buscar()` y `responder()` | 5 | Claude Code | Hecho, falta revisión |
-| 5 | Regresiones de las consultas exactas C1 a C8 | 6 | Claude Code | Pendiente |
+| 4 | Contratos formales de `ingestar()`, `buscar()` y `responder()` | 5 | Claude Code | Aprobado (Gemini) |
+| 5 | Regresiones de las consultas exactas C1 a C8 | 6 | Claude Code | Hecho, falta revisión |
 | 6 | Corrida real en Windows y resultados al repo | 1, 2, 6 | Claudio | Pendiente |
 | 7 | Revisión final contra la devolución | todos | Gemini | Pendiente |
 | 8 | Merge a `main` | — | Claudio | Pendiente |

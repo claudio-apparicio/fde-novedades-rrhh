@@ -191,7 +191,14 @@ python scripts/evidencia_pe3.py          # todo: ingesta, tests de permisos, med
 python scripts/medir_rag.py              # top-k con las 2 configuraciones, fugas y contraste (no usa el LLM)
 python scripts/demo_rag.py               # las 10 preguntas de punta a punta con el LLM
 pytest tests/test_rag_permisos.py -v     # tests de permisos por rol
+pytest -m embeddings_reales -v           # C1 a C8 con la híbrida y embeddings reales (en la PC con el modelo)
 ```
+
+Las consultas exactas C1 a C8 son regresiones automatizadas (`tests/test_regresion_exactas.py`): con BM25
+corren siempre, en las dos configuraciones de fragmentado (16 casos). La híbrida con embeddings reales está
+marcada `embeddings_reales`: necesita `EMBEDDINGS=local` (en el `.env` o en la terminal; en PowerShell,
+`$env:EMBEDDINGS="local"`) y el modelo ya descargado en `modelos/` (lo baja `python -m src.rag.ingesta`). Sin
+eso, `pytest` la saltea y dice por qué.
 
 Preguntas de prueba: `datos/preguntas_rag.json` (6 normales, 2 sin respuesta, 2 restringidas, cada una con
 el documento que tiene la respuesta). Consultas exactas para comparar vectorial vs híbrida:
